@@ -167,8 +167,12 @@ fun UniversalMediaRoot(
         playback.play(request)
         navController.navigateTopLevel(TopDestination.PLAYER.route)
     }
-    // Fullscreen video: landscape, no system bars.
-    DisposableEffect(playerFullscreen) {
+    // Fullscreen video: no system bars; orientation follows the video unless the user rotated.
+    val orientationLock by app.universalmedia.feature.player.PlayerOrientation.lock
+    LaunchedEffect(playerFullscreen) {
+        if (!playerFullscreen) app.universalmedia.feature.player.PlayerOrientation.lock.value = null
+    }
+    DisposableEffect(playerFullscreen, orientationLock) {
         val activity = context.findActivity()
         val window = activity?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
@@ -178,6 +182,7 @@ fun UniversalMediaRoot(
             // Fullscreen follows the video: wide videos landscape, vertical videos portrait.
             val size = playback.player.videoSize
             activity?.requestedOrientation = when {
+                orientationLock != null -> orientationLock!!
                 size.width <= 0 || size.height <= 0 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 size.width * size.pixelWidthHeightRatio >= size.height * 1.1f -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 size.height >= size.width * size.pixelWidthHeightRatio * 1.1f -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT

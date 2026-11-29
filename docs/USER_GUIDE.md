@@ -39,6 +39,7 @@ Videos protected by DRM (most paid streaming services) can't be saved; the app s
 - **Pinch** to zoom, drag to move around a zoomed picture.
 - Toolbar: speed from **0.1× (super slow motion)** to 4×, frame-by-frame step, fit / fill / stretch, loop, and **snapshot** (saves the current frame to Pictures).
 - **Subtitles:** the subtitle button adds a .srt, .vtt, .ass or .ttml file; switch subtitles and audio tracks with the CC and settings buttons.
+- **Rotate screen** button: switch between landscape and portrait whatever shape the video is (goes fullscreen; leaving fullscreen goes back to normal). **Turn picture** button: turns the video 90° at a time, for clips recorded sideways; snapshots are saved the way they're shown.
 - Turn the phone sideways for fullscreen; picture-in-picture when you leave the app.
 - Playlists: Previous / Next and **Up next** appear while a list plays.
 

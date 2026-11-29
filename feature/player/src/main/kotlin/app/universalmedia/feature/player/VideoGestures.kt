@@ -39,6 +39,24 @@ internal class VideoGestures(
 
     var zoom = 1f
         private set
+
+    /** Picture rotation in degrees (0, 90, 180, 270), for videos recorded sideways. */
+    var rotation = 0
+        private set
+
+    init {
+        // Re-fit after the screen turns or the video size changes.
+        view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> applyTransform() }
+    }
+
+    /** Turns the picture a quarter turn clockwise and fits it to the screen. */
+    fun rotateVideo(): Int {
+        rotation = (rotation + 90) % 360
+        panX = 0f
+        panY = 0f
+        applyTransform()
+        return rotation
+    }
     private var panX = 0f
     private var panY = 0f
     private var mode = Mode.NONE
@@ -99,12 +117,23 @@ internal class VideoGestures(
 
     private fun applyTransform() {
         val surface = view.videoSurfaceView ?: return
-        val maxX = (zoom - 1f) * surface.width / 2f
-        val maxY = (zoom - 1f) * surface.height / 2f
+        val sideways = rotation == 90 || rotation == 270
+        // A turned picture swaps width and height; shrink or grow it to fit inside the player.
+        val fit = if (sideways && surface.width > 0 && surface.height > 0 && view.width > 0 && view.height > 0) {
+            minOf(view.width.toFloat() / surface.height, view.height.toFloat() / surface.width)
+        } else {
+            1f
+        }
+        val scale = zoom * fit
+        val shownW = (if (sideways) surface.height else surface.width) * scale
+        val shownH = (if (sideways) surface.width else surface.height) * scale
+        val maxX = maxOf(0f, (shownW - view.width) / 2f, (zoom - 1f) * surface.width / 2f)
+        val maxY = maxOf(0f, (shownH - view.height) / 2f, (zoom - 1f) * surface.height / 2f)
         panX = panX.coerceIn(-maxX, maxX)
         panY = panY.coerceIn(-maxY, maxY)
-        surface.scaleX = zoom
-        surface.scaleY = zoom
+        surface.rotation = rotation.toFloat()
+        surface.scaleX = scale
+        surface.scaleY = scale
         surface.translationX = panX
         surface.translationY = panY
     }

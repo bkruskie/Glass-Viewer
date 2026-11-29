@@ -25,6 +25,8 @@ import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Rotate90DegreesCw
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -86,6 +88,7 @@ internal fun VideoToolbar(
     view: PlayerView?,
     gestures: VideoGestures?,
     modifier: Modifier = Modifier,
+    onRotateScreen: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -169,6 +172,15 @@ internal fun VideoToolbar(
                 tint = white,
             )
         }
+        IconButton(onClick = onRotateScreen) {
+            Icon(Icons.Rounded.ScreenRotation, contentDescription = "Rotate screen (landscape / portrait)", tint = white)
+        }
+        IconButton(onClick = {
+            val degrees = gestures?.rotateVideo() ?: return@IconButton
+            Toast.makeText(context, if (degrees == 0) "Picture: normal" else "Picture turned $degrees°", Toast.LENGTH_SHORT).show()
+        }) {
+            Icon(Icons.Rounded.Rotate90DegreesCw, contentDescription = "Turn the picture 90°", tint = white)
+        }
         IconButton(onClick = { subtitlePicker.launch(arrayOf("*/*")) }) {
             Icon(Icons.Rounded.Subtitles, contentDescription = "Add subtitle file", tint = white)
         }
@@ -184,7 +196,12 @@ internal fun VideoToolbar(
         }
         IconButton(onClick = {
             val surface = view?.videoSurfaceView as? TextureView
-            val bitmap = surface?.bitmap
+            // Save the frame the way it's shown, turned if the picture is turned.
+            val bitmap = surface?.bitmap?.let { b ->
+                val degrees = gestures?.rotation ?: 0
+                if (degrees == 0) b
+                else Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }, true)
+            }
             if (bitmap == null) {
                 Toast.makeText(context, "No picture to capture yet", Toast.LENGTH_SHORT).show()
             } else {

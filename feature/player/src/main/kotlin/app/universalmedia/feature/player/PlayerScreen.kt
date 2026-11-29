@@ -331,7 +331,14 @@ private fun VideoSurface(
             modifier = Modifier.fillMaxSize(),
         )
         if (showControls && controlsVisible) {
-            VideoToolbar(playback, playerView, gestures, Modifier.align(Alignment.TopEnd))
+            val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+            VideoToolbar(
+                playback, playerView, gestures, Modifier.align(Alignment.TopEnd),
+                onRotateScreen = {
+                    PlayerOrientation.toggle(currentlyLandscape = landscape)
+                    if (!fullscreen) onFullscreenChange(true)
+                },
+            )
         }
         indicator?.let {
             Text(
