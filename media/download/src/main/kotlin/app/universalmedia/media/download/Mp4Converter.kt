@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -88,6 +87,7 @@ class Mp4Converter(private val env: DownloadEnvironment) {
         val out = File(dir, "${item.id}.mp4").apply { delete() }
         try {
             export(Uri.parse(item.uri), out) { pct -> _progress.value = Progress(item.title, index, count, pct) }
+            _progress.value = Progress(item.title, index, count, 100)
             check(out.length() > 0) { "Nothing was written" }
             verify(Uri.parse(item.uri), out)
             val target = DownloadStorage(context).publish(
@@ -104,9 +104,21 @@ class Mp4Converter(private val env: DownloadEnvironment) {
     }
 
     private suspend fun export(input: Uri, out: File, onProgress: (Int) -> Unit) = withContext(Dispatchers.Main) {
-        coroutineScope {
+        var transformer: Transformer? = null
+        val holder = ProgressHolder()
+        // Progress is read while the export runs and stopped as soon as it ends (it used to keep
+        // running, which held the conversion at 99% forever).
+        val poll = launch {
+            while (true) {
+                transformer?.let { t ->
+                    if (t.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) onProgress(holder.progress.coerceAtMost(99))
+                }
+                delay(500)
+            }
+        }
+        try {
             suspendCancellableCoroutine { cont ->
-                val transformer = Transformer.Builder(env.context)
+                val t = Transformer.Builder(env.context)
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                             if (cont.isActive) cont.resume(Unit)
@@ -117,20 +129,14 @@ class Mp4Converter(private val env: DownloadEnvironment) {
                         }
                     })
                     .build()
-                transformer.start(MediaItem.fromUri(input), out.absolutePath)
-                val holder = ProgressHolder()
-                val poll = launch {
-                    while (true) {
-                        if (transformer.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) onProgress(holder.progress)
-                        delay(500)
-                    }
-                }
-                cont.invokeOnCancellation {
-                    poll.cancel()
-                    transformer.cancel()
-                }
+                transformer = t
+                t.start(MediaItem.fromUri(input), out.absolutePath)
+                cont.invokeOnCancellation { t.cancel() }
             }
+        } finally {
+            poll.cancel()
         }
+        onProgress(100)
     }
 
     /** The .mp4 must have a picture, and sound if the original had sound. */
