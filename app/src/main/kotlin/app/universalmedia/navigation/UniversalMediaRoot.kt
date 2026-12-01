@@ -136,6 +136,7 @@ fun UniversalMediaRoot(
             container.database.mediaItemDao(),
             container.database.playlistDao(),
             container.mp4Converter,
+            privateStorage = { container.settings.settings.first().privateStorage },
         ),
     )
 
@@ -413,12 +414,17 @@ fun UniversalMediaRoot(
                                 pinWallpaperShortcut = { icon -> app.universalmedia.privacy.AppDisguise.pinWallpaperShortcut(context, icon) },
                                 movePrivate = {
                                     val items = container.database.mediaItemDao().observeAll().first()
-                                    val r = app.universalmedia.media.download.PrivateLibrary.moveIn(container.downloadEnvironment, items)
-                                    when {
-                                        r.moved == 0 && r.skipped == 0 -> "Everything is already private."
-                                        r.skipped == 0 -> "Moved ${r.moved} into the app. They no longer show in Gallery."
-                                        else -> "Moved ${r.moved}. ${r.skipped} added from elsewhere stayed where they are."
+                                    val lib = app.universalmedia.media.download.PrivateLibrary
+                                    val r = lib.moveIn(container.downloadEnvironment, items)
+                                    val ask = lib.deleteRequest(context, r.stillVisible)
+                                    val text = when {
+                                        r.moved == 0 && r.failed == 0 -> "Everything is already private."
+                                        r.stillVisible.isEmpty() && r.failed == 0 -> "Moved ${r.moved} into the app. They no longer show in Gallery."
+                                        r.stillVisible.isNotEmpty() && ask != null -> "Moved ${r.moved} into the app. Allow the next step to remove the visible copies."
+                                        r.stillVisible.isNotEmpty() -> "Moved ${r.moved}. ${r.stillVisible.size} visible copies couldn't be removed; delete them in your Files app."
+                                        else -> "Moved ${r.moved}. ${r.failed} couldn't be read and stayed where they are."
                                     }
+                                    text to ask
                                 },
                             )
                         },

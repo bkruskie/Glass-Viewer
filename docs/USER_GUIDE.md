@@ -103,3 +103,7 @@ Only someone with that address can connect. Sharing stops when you tap Stop or a
 - **TV not listed:** check the TV is on and on the same Wi-Fi (not a guest network). Some routers block device discovery ("AP / client isolation"); turn that off on the router.
 - **No sound or stuck video:** update to the latest version; then send **Technical details** from the download.
 - **The app closed unexpectedly:** next launch shows a report you can copy and send.
+
+
+### Files you add are private too
+With **Settings › Privacy › Private storage** on, **Library › Add files** copies each file into the app and removes the visible original, so it no longer shows in Gallery. If Android needs your permission to delete the originals, it asks once for all of them. **Move saved videos into the app** now also covers files you added earlier from elsewhere.

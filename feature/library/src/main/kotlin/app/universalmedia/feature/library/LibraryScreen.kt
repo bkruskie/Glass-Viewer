@@ -101,6 +101,13 @@ fun LibraryScreen(
             systemDelete.launch(androidx.activity.result.IntentSenderRequest.Builder(sender).build())
         }
     }
+    val hideRequest by viewModel.hideRequest.collectAsStateWithLifecycle()
+    val hideLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        viewModel.onHideAnswered(result.resultCode == android.app.Activity.RESULT_OK)
+    }
+    LaunchedEffect(hideRequest) {
+        hideRequest?.let { hideLauncher.launch(androidx.activity.result.IntentSenderRequest.Builder(it).build()) }
+    }
     var renaming by remember { mutableStateOf<MediaItemEntity?>(null) }
     var showPlaylists by rememberSaveable { mutableStateOf(false) }
     var openPlaylist by remember { mutableStateOf<app.universalmedia.core.database.PlaylistSummary?>(null) }

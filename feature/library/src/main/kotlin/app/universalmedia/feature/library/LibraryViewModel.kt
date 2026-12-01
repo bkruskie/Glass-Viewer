@@ -54,6 +54,7 @@ class LibraryViewModel(
     private val dao: MediaItemDao,
     private val playlistDao: PlaylistDao,
     private val converter: Mp4Converter? = null,
+    private val privateStorage: suspend () -> Boolean = { false },
 ) : ViewModel() {
 
     fun canConvert(item: MediaItemEntity): Boolean = converter != null && Mp4Converter.needsConversion(item)
@@ -128,6 +129,13 @@ class LibraryViewModel(
     /** Set when Android must confirm deleting a file the app didn't create. */
     private val _deleteRequest = MutableStateFlow<Pair<MediaItemEntity, android.content.IntentSender>?>(null)
     val deleteRequest: StateFlow<Pair<MediaItemEntity, android.content.IntentSender>?> = _deleteRequest.asStateFlow()
+    /** Android's confirmation to delete visible copies of files that were just hidden. */
+    private val _hideRequest = MutableStateFlow<android.content.IntentSender?>(null)
+    val hideRequest: StateFlow<android.content.IntentSender?> = _hideRequest.asStateFlow()
+    fun onHideAnswered(removed: Boolean) {
+        _hideRequest.value = null
+        _message.value = if (removed) "Hidden. They no longer show in Gallery." else "Kept the visible copies. The private ones are in the library."
+    }
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
@@ -467,24 +475,56 @@ class LibraryViewModel(
         }
     }
 
-    /** Adds files picked with the system document picker (Storage Access Framework). */
+    /**
+     * Adds files picked with the system document picker. With private storage on, each file is
+     * copied into the app and the visible original removed (Android asks once if it must).
+     */
     fun import(uris: List<Uri>) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
-            val items = withContext(Dispatchers.IO) { uris.mapNotNull(::describe) }
+            val hide = privateStorage()
+            if (hide) _message.value = if (uris.size == 1) "Adding privately…" else "Adding ${uris.size} files privately…"
+            var failed = 0
+            val stillVisible = mutableListOf<Uri>()
+            val items = withContext(Dispatchers.IO) {
+                uris.mapNotNull { uri ->
+                    val item = describe(uri, persist = !hide) ?: return@mapNotNull null
+                    if (!hide) return@mapNotNull item
+                    val isAudio = item.mimeType?.startsWith("audio") == true
+                    val name = queryName(uri) ?: (item.title + ".mp4")
+                    val copy = runCatching { PrivateLibrary.copyIn(app, uri, name, isAudio) }.getOrNull()
+                    if (copy == null) {
+                        failed++
+                        return@mapNotNull null
+                    }
+                    if (!PrivateLibrary.removeVisible(app, uri)) stillVisible += uri
+                    item.copy(uri = copy.toString())
+                }
+            }
             val inserted = dao.insertAll(items).count { it != -1L }
             val skipped = items.size - inserted
+            val ask = if (hide) withContext(Dispatchers.IO) { PrivateLibrary.deleteRequest(app, stillVisible) } else null
             _message.value = buildString {
                 append(if (inserted == 1) "Added 1 file" else "Added $inserted files")
+                if (hide) append(" privately")
                 if (skipped > 0) append(" · $skipped already in library")
+                if (failed > 0) append(" · $failed couldn't be read")
+                if (hide && stillVisible.isNotEmpty() && ask == null) append(" · delete the originals in your Files app to hide them from Gallery")
             }
+            if (ask != null) _hideRequest.value = ask
             makeMissingThumbnails()
         }
     }
 
-    private fun describe(uri: Uri): MediaItemEntity? {
+    private fun queryName(uri: Uri): String? = runCatching {
+        app.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull()
+
+    private fun describe(uri: Uri, persist: Boolean = true): MediaItemEntity? {
         val resolver = app.contentResolver
-        runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        if (persist) runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
 
         var name: String? = null
         var size: Long? = null
@@ -527,8 +567,9 @@ class LibraryViewModel(
             dao: MediaItemDao,
             playlistDao: PlaylistDao,
             converter: Mp4Converter? = null,
+            privateStorage: suspend () -> Boolean = { false },
         ): ViewModelProvider.Factory = viewModelFactory {
-            initializer { LibraryViewModel(app, dao, playlistDao, converter) }
+            initializer { LibraryViewModel(app, dao, playlistDao, converter, privateStorage) }
         }
     }
 }

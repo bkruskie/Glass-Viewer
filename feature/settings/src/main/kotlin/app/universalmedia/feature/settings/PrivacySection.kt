@@ -55,8 +55,8 @@ class PrivacyActions(
     val pinShortcut: (Uri?, String) -> Boolean,
     /** Adds a home-screen shortcut whose icon is this full-bleed picture (cut from the wallpaper), with no name. */
     val pinWallpaperShortcut: (android.graphics.Bitmap) -> Boolean,
-    /** Moves already-saved public files into the app; returns a one-line summary. */
-    val movePrivate: suspend () -> String,
+    /** Moves visible files into the app; returns a summary and, if needed, Android's delete confirmation. */
+    val movePrivate: suspend () -> Pair<String, android.content.IntentSender?>,
 )
 
 @Composable
@@ -70,6 +70,13 @@ internal fun PrivacySection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var moving by remember { mutableStateOf(false) }
+    val confirmDelete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        Toast.makeText(
+            context,
+            if (r.resultCode == android.app.Activity.RESULT_OK) "Done. They no longer show in Gallery." else "The visible copies were kept; the private ones are in the app.",
+            Toast.LENGTH_LONG,
+        ).show()
+    }
     var current by remember { mutableStateOf(actions.current()) }
     var confirm by remember { mutableStateOf<DisguiseOption?>(null) }
     var picture by remember { mutableStateOf<Uri?>(null) }
@@ -95,14 +102,15 @@ internal fun PrivacySection(
     )
     clickRow(
         if (moving) "Moving…" else "Move saved videos into the app",
-        "Hides videos you saved before from Gallery. Files you added from elsewhere stay where they are.",
+        "Hides videos already in your library from Gallery, including ones you added from elsewhere. Android may ask once to let the app delete the visible copies.",
     ) {
         if (moving) return@clickRow
         moving = true
         scope.launch {
-            val summary = actions.movePrivate()
+            val (summary, ask) = actions.movePrivate()
             moving = false
             Toast.makeText(context, summary, Toast.LENGTH_LONG).show()
+            ask?.let { confirmDelete.launch(androidx.activity.result.IntentSenderRequest.Builder(it).build()) }
         }
     }
 
