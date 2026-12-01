@@ -27,7 +27,7 @@ The app looks at the requests a page makes, the stream links in its code, and wh
 
 You can also **share** a link to Universal Media from any app, or open copied links.
 
-Videos protected by DRM (most paid streaming services) can't be saved; the app says so instead of saving a broken file.
+When a video can't be saved — protected by DRM, or behind a sign-in or paywall — the media sheet says so plainly (“can only be watched on the site”, “sign in on the site first”) instead of showing nothing or saving a broken file. Tap the item to see the reason. Sign in to your own account in this browser and the video often becomes savable the normal way.
 
 ## Downloads
 

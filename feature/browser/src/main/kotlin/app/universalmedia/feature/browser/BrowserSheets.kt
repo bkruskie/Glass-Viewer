@@ -186,12 +186,27 @@ private fun MediaSheet(
     val videos = organized.filterNot(MediaGrouping::isAudio)
     val audio = organized.filter(MediaGrouping::isAudio)
 
+    // How many of the found sources can't be saved, and why, so the header can say so
+    // plainly instead of implying everything is ready to download.
+    val blocked = organized.count { DownloadSupport.reasonNotSupported(it, it.bestVariant) != null }
+    val counts = listOfNotNull(
+        videos.size.takeIf { it > 0 }?.let { if (it == 1) "1 video" else "$it videos" },
+        audio.size.takeIf { it > 0 }?.let { if (it == 1) "1 audio track" else "$it audio tracks" },
+    ).joinToString(" · ")
+    val blockedReason = when {
+        blocked == 0 -> null
+        organized.any { it.availability == Availability.PROTECTED } -> "can only be watched on the site (DRM)"
+        organized.any { it.availability == Availability.AUTH_REQUIRED } -> "need you to sign in on the site first"
+        else -> "can't be saved from here"
+    }
+
     SheetTitle("Media on this page")
     Text(
-        listOfNotNull(
-            videos.size.takeIf { it > 0 }?.let { if (it == 1) "1 video" else "$it videos" },
-            audio.size.takeIf { it > 0 }?.let { if (it == 1) "1 audio track" else "$it audio tracks" },
-        ).joinToString(" · ") + " · choose a quality, then Save or Play",
+        when {
+            blocked == 0 -> "$counts · choose a quality, then Save or Play"
+            blocked == organized.size -> "$counts · $blockedReason. Tap one to see why."
+            else -> "$counts · ${organized.size - blocked} you can save; the rest $blockedReason."
+        },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
