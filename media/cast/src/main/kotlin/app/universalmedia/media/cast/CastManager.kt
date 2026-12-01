@@ -31,6 +31,8 @@ data class ActiveCast(
     val status: RemoteStatus = RemoteStatus(),
     val connecting: Boolean = true,
     val error: String? = null,
+    /** Started on the TV itself (e.g. Roku Media Player playing from the shared library), not from the phone. */
+    val startedOnTv: Boolean = false,
 )
 
 /**
@@ -55,6 +57,22 @@ class CastManager(context: Context, http: OkHttpClient, private val scope: Corou
 
     private val _active = MutableStateFlow<ActiveCast?>(null)
     val active: StateFlow<ActiveCast?> = _active.asStateFlow()
+
+    init {
+        // A Roku playing from the shared library: show a remote for it, as if it were cast from here.
+        server.onLibraryPlay = { title, uri, mime, ip -> onTvPlayingLibrary(title, uri, mime, ip) }
+    }
+
+    private fun onTvPlayingLibrary(title: String, uri: String, mime: String, ip: String) {
+        val tv = _networkTvs.value.firstOrNull { it.kind == NetworkTv.Kind.ROKU && it.host == ip } ?: return
+        val current = _active.value
+        if (current != null && current.device.address == ip && current.item.uri == uri) return
+        if (current != null && !current.startedOnTv) return // the phone is already casting something
+        val device = CastDevice(tv.id, tv.name, CastKind.ROKU, listOfNotNull("Roku", tv.model).joinToString(" "), address = tv.host)
+        statusJob?.cancel()
+        _active.value = ActiveCast(device, CastItem(title, uri, mime), connecting = false, startedOnTv = true)
+        startStatusPolling()
+    }
 
     private val _networkTvs = MutableStateFlow<List<NetworkTv>>(emptyList())
     /** Every TV seen on the Wi-Fi, castable or not, with advice for each. */
@@ -191,8 +209,16 @@ class CastManager(context: Context, http: OkHttpClient, private val scope: Corou
             CastKind.GOOGLE_CAST -> withContext(Dispatchers.Main) { google.seek(ms) }
             CastKind.DLNA -> renderer(device)?.let { dlna.seek(it, ms) }
             CastKind.ROKU -> {
+                // Roku can't jump to a time from an app; back = Instant Replay, forward = a short fast-forward.
+                val host = rokuHost(device)
                 val now = _active.value?.status?.positionMs ?: 0
-                dlna.rokuKey(rokuHost(device), if (ms >= now) "Fwd" else "Rev")
+                if (ms < now) {
+                    dlna.rokuKey(host, "InstantReplay")
+                } else {
+                    dlna.rokuKey(host, "Fwd")
+                    delay(1_200)
+                    dlna.rokuKey(host, "Play")
+                }
             }
             CastKind.TV_BROWSER -> server.webReceiver.send("seek", ms)
         }
@@ -219,7 +245,8 @@ class CastManager(context: Context, http: OkHttpClient, private val scope: Corou
                 when (current.device.kind) {
                     CastKind.GOOGLE_CAST -> withContext(Dispatchers.Main) { google.stop() }
                     CastKind.DLNA -> renderer(current.device)?.let { dlna.stop(it) }
-                    CastKind.ROKU -> dlna.rokuKey(rokuHost(current.device), "Home")
+                    // Back stops the video but stays in Roku Media Player; Home leaves the Roku's player.
+                    CastKind.ROKU -> dlna.rokuKey(rokuHost(current.device), if (current.startedOnTv) "Back" else "Home")
                     CastKind.TV_BROWSER -> server.webReceiver.load(null, "")
                 }
             }
@@ -238,8 +265,11 @@ class CastManager(context: Context, http: OkHttpClient, private val scope: Corou
         }
     }
 
+    private var idlePolls = 0
+
     private fun startStatusPolling() {
         statusJob?.cancel()
+        idlePolls = 0
         statusJob = scope.launch {
             while (isActive) {
                 val device = _active.value?.device ?: break
@@ -254,6 +284,15 @@ class CastManager(context: Context, http: OkHttpClient, private val scope: Corou
                     }
                 }.getOrNull()
                 if (status != null) _active.update { it?.copy(status = status) }
+                // Started on the TV and the TV has stopped: the remote goes away.
+                val now = _active.value
+                if (now != null && now.startedOnTv) {
+                    idlePolls = if (status == null || status.ended || (status.durationMs == 0L && !status.playing)) idlePolls + 1 else 0
+                    if (idlePolls >= 8) {
+                        _active.value = null
+                        break
+                    }
+                }
                 delay(1_000)
             }
         }

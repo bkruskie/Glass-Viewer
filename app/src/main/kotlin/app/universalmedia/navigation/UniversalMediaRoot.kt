@@ -33,6 +33,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -238,6 +239,12 @@ fun UniversalMediaRoot(
             contentWindowInsets = WindowInsets(0),
             containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
+                Column {
+                if (showBottomBar && destination?.route != TopDestination.CONNECT.route) {
+                    app.universalmedia.feature.connect.TvRemoteBar(container.cast) {
+                        navController.navigateTopLevel(TopDestination.CONNECT.route)
+                    }
+                }
                 if (showBottomBar && !useRail) {
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                         TopDestination.entries.forEach { item ->
@@ -253,6 +260,7 @@ fun UniversalMediaRoot(
                             )
                         }
                     }
+                }
                 }
             },
         ) { padding ->

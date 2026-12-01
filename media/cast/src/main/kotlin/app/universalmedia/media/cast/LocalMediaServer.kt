@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class LocalMediaServer(private val context: Context) {
 
-    private class Item(val uri: Uri, val mimeType: String)
+    private class Item(val uri: Uri, val mimeType: String, val title: String = "")
 
     private val items = ConcurrentHashMap<String, Item>()
     private val pool = Executors.newCachedThreadPool()
@@ -63,6 +63,12 @@ class LocalMediaServer(private val context: Context) {
         _baseUrl.value = null
     }
 
+    /**
+     * Told when a device on the network starts reading one of the shared library files
+     * (title, content URI, MIME type, the device's IP). Lets the app notice a TV playing from it.
+     */
+    @Volatile var onLibraryPlay: ((String, String, String, String) -> Unit)? = null
+
     /** A reply from an extra route (the library share's UPnP pages). */
     class Reply(val code: Int, val type: String, val body: ByteArray, val headers: Map<String, String> = emptyMap())
 
@@ -73,7 +79,7 @@ class LocalMediaServer(private val context: Context) {
     fun publishStable(key: String, uri: Uri, mimeType: String, title: String, extension: String? = null): String? {
         val base = start() ?: return null
         val id = "s" + key.hashCode().toUInt().toString(16) + key.length.toString(16)
-        items[id] = Item(uri, mimeType)
+        items[id] = Item(uri, mimeType, title)
         val ext = extension ?: mimeType.substringAfter('/').substringBefore(';').let { if (it == "mp2t") "ts" else if (it == "mpeg") "mp3" else it }
         val name = URLEncoder.encode(title.take(60).ifBlank { "media" }, "UTF-8").replace("+", "%20")
         return "$base/m/$id/$name.$ext"
@@ -172,7 +178,7 @@ class LocalMediaServer(private val context: Context) {
                             out.flush()
                         }
                     }
-                    path.startsWith("/m/") -> serveMedia(path, method, headers, out)
+                    path.startsWith("/m/") -> serveMedia(path, method, headers, out, s.inetAddress?.hostAddress)
                     path.startsWith("/h/") -> playlists[path.removePrefix("/h/").substringBefore('/')]
                         ?.let { respond(out, 200, "application/vnd.apple.mpegurl", it.toByteArray()) }
                         ?: respond(out, 404, "text/plain", "Not found".toByteArray())
@@ -190,9 +196,12 @@ class LocalMediaServer(private val context: Context) {
         }
     }
 
-    private fun serveMedia(path: String, method: String, headers: Map<String, String>, out: OutputStream) {
+    private fun serveMedia(path: String, method: String, headers: Map<String, String>, out: OutputStream, client: String? = null) {
         val id = path.removePrefix("/m/").substringBefore('/')
         val item = items[id] ?: return respond(out, 404, "text/plain", "Not found".toByteArray())
+        if (method == "GET" && id.startsWith("s") && client != null) {
+            runCatching { onLibraryPlay?.invoke(item.title, item.uri.toString(), item.mimeType, client) }
+        }
         val afd = context.contentResolver.openAssetFileDescriptor(item.uri, "r")
             ?: return respond(out, 404, "text/plain", "Not found".toByteArray())
         afd.use { fd ->

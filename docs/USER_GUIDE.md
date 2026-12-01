@@ -63,7 +63,7 @@ Your phone and TV must be on the same Wi-Fi.
 | Android TV / Fire TV | Install the receiver app for screen mirroring (below). |
 | Apple TV / AirPlay-only TVs | Not supported for sending video; use Smart View or HDMI. |
 
-While something plays on the TV, Connect shows a remote: play/pause, seek, ±10 s, volume, stop. The phone stays free for other things.
+While something plays on the TV, a small remote sits above the bottom bar on every screen (tap the title for the full remote in Connect). This also appears when a **Roku plays from your shared library**: pause/play, back (Instant Replay), a short fast-forward and stop all work from the phone. Connect shows the full remote: play/pause, seek, ±10 s, volume, stop. The phone stays free for other things.
 
 **Share library with TVs** (Connect › More ways): the phone shows up as a media library on your Wi-Fi. Any TV media app that browses DLNA libraries can play from it: Roku Media Player, Samsung and LG media players, VLC, Xbox, PlayStation. Read-only, local network only, off until you turn it on. Saved streams (.ts) play on Roku but can't be paused or skipped there: use **Convert all to MP4** on that card, or ⋮ › *Convert to MP4 (for TVs)* in the Library (same quality; the original is replaced only after the MP4 checks out).
 
