@@ -115,7 +115,8 @@ class CastManager(context: Context, http: OkHttpClient, private val scope: Corou
 
     private fun rebuildDevices() {
         val list = mutableListOf<CastDevice>()
-        google.routes.value.forEach { list += CastDevice(it.id, it.name, CastKind.GOOGLE_CAST, it.description?.toString()) }
+        // The Cast route's description is the app the device is running (or blank); show that, not a status.
+        google.routes.value.forEach { list += CastDevice(it.id, it.name, CastKind.GOOGLE_CAST, it.description?.toString()?.ifBlank { null }) }
         dlnaRenderers.value.values.sortedBy { it.friendlyName }.forEach { r ->
             list += CastDevice(r.usn, r.friendlyName, CastKind.DLNA, listOfNotNull(r.manufacturer, r.modelName).joinToString(" ").ifBlank { null })
         }
@@ -141,7 +142,7 @@ class CastManager(context: Context, http: OkHttpClient, private val scope: Corou
                         val routeId = googleRouteFor(device)
                         // Chromecast plays MPEG-TS only inside HLS, like Roku.
                         val (playUrl, playMime) = tsAsHls(item, url, mime)
-                        withContext(Dispatchers.Main) { google.load(routeId, playUrl, item.title, playMime) }
+                        withContext(Dispatchers.Main) { google.load(routeId, device.name, playUrl, item.title, playMime) }
                     }
                     CastKind.DLNA -> dlna.load(rendererFor(device), url, item.title, mime)
                     CastKind.ROKU -> {

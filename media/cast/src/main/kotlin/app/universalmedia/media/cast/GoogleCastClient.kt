@@ -59,7 +59,8 @@ internal class GoogleCastClient(private val context: Context) {
         override fun onSessionResumed(session: CastSession, wasSuspended: Boolean) = runPending()
         override fun onSessionStartFailed(session: CastSession, error: Int) {
             pending = null
-            onSessionFailed?.invoke("Couldn't connect to the Chromecast (error $error).")
+            connectTimeout?.let { handler.removeCallbacks(it) }
+            onSessionFailed?.invoke(explain(error))
         }
         override fun onSessionEnded(session: CastSession, error: Int) { onSessionEnded?.invoke() }
         override fun onSessionStarting(session: CastSession) {}
@@ -95,7 +96,27 @@ internal class GoogleCastClient(private val context: Context) {
         _routes.value = r.routes.filter { !it.isDefault && it.isEnabled && it.matchesSelector(selector) }
     }
 
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var connectTimeout: Runnable? = null
+
+    private fun explain(error: Int): String {
+        val name = runCatching { com.google.android.gms.cast.CastStatusCodes.getStatusCodeString(error) }.getOrNull()
+        val why = when (error) {
+            com.google.android.gms.cast.CastStatusCodes.NETWORK_ERROR,
+            com.google.android.gms.cast.CastStatusCodes.TIMEOUT -> "The Chromecast didn't answer. Check it's on and on the same Wi-Fi as the phone (not a guest network)."
+            com.google.android.gms.cast.CastStatusCodes.CANCELED,
+            com.google.android.gms.cast.CastStatusCodes.INTERRUPTED -> "Connecting was cancelled. Try again."
+            com.google.android.gms.cast.CastStatusCodes.APPLICATION_NOT_FOUND,
+            com.google.android.gms.cast.CastStatusCodes.APPLICATION_NOT_RUNNING -> "The Chromecast couldn't open its media player. Restart the Chromecast and try again."
+            com.google.android.gms.cast.CastStatusCodes.AUTHENTICATION_FAILED -> "The Chromecast refused the connection. Restart it and try again."
+            else -> "Couldn't connect to the Chromecast."
+        }
+        return "$why (${name ?: "error"} $error)"
+    }
+
     private fun runPending() {
+        connectTimeout?.let { handler.removeCallbacks(it) }
+        connectTimeout = null
         val action = pending
         pending = null
         action?.invoke()
@@ -103,11 +124,18 @@ internal class GoogleCastClient(private val context: Context) {
 
     private val session: CastSession? get() = castContext?.sessionManager?.currentCastSession
 
-    /** Connects to [routeId] (starting a session if needed) and plays [url]. */
-    fun load(routeId: String, url: String, title: String, mimeType: String) {
+    /** Connects to [routeId] (starting a session if needed) and plays [url]. [name] finds it again if its id changed (e.g. renamed). */
+    fun load(routeId: String, name: String, url: String, title: String, mimeType: String) {
         val r = router ?: throw CastException("Chromecast isn't available on this phone.")
-        if (castContext == null) throw CastException("Google Cast isn't available. Is Google Play services installed?")
-        val route = r.routes.firstOrNull { it.id == routeId } ?: throw CastException("That device is no longer available.")
+        if (castContext == null) throw CastException("Google Cast is still starting or isn't available. Wait a moment and try again; it needs Google Play services.")
+        val castRoutes = r.routes.filter { !it.isDefault && it.matchesSelector(selector) }
+        val route = castRoutes.firstOrNull { it.id == routeId }
+            ?: castRoutes.firstOrNull { it.name.equals(name, ignoreCase = true) }
+            ?: throw CastException(
+                "Can't reach $name right now. Make sure it's on and on the same Wi-Fi as the phone, then open Connect and wait for it to appear.",
+            )
+        if (!route.isEnabled) throw CastException("$name is busy or asleep. Wake it with its remote and try again.")
+        val routeId = route.id
         val start = {
             val media = MediaInfo.Builder(url)
                 .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
@@ -124,6 +152,14 @@ internal class GoogleCastClient(private val context: Context) {
             start()
         } else {
             pending = start
+            // If the Chromecast never answers, say so instead of waiting forever.
+            connectTimeout?.let { handler.removeCallbacks(it) }
+            connectTimeout = Runnable {
+                if (pending != null) {
+                    pending = null
+                    onSessionFailed?.invoke("$name didn't answer within 20 seconds. Check it's on and on the same Wi-Fi, or restart it.")
+                }
+            }.also { handler.postDelayed(it, 20_000) }
             r.selectRoute(route)
         }
     }
