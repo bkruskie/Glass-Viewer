@@ -135,8 +135,9 @@ class LibraryShare(
     }
 
     private fun shared(): List<SharedMedia> = runBlocking { runCatching { library() }.getOrDefault(emptyList()) }.mapNotNull { e ->
-        val url = server.publishStable(e.id, Uri.parse(e.uri), e.mimeType, e.title) ?: return@mapNotNull null
-        SharedMedia(e.id, e.title, e.mimeType, e.sizeBytes, e.durationMs, url)
+        val (mime, ext) = dlnaType(e.mimeType, e.uri)
+        val url = server.publishStable(e.id, Uri.parse(e.uri), mime, e.title, ext) ?: return@mapNotNull null
+        SharedMedia(e.id, e.title, mime, e.sizeBytes, e.durationMs, url)
     }
 
     // ---- SSDP: answer searches, announce ourselves ----

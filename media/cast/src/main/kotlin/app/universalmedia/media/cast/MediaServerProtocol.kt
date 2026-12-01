@@ -1,5 +1,26 @@
 package app.universalmedia.media.cast
 
+/**
+ * The MIME type and file extension TVs expect. Saved streams are MPEG-TS (video/mp2t), which
+ * Roku Media Player and many TVs only list when it's called video/mpeg; quicktime/matroska
+ * names are the DLNA ones too.
+ */
+fun dlnaType(mimeType: String, uri: String = ""): Pair<String, String> {
+    val m = mimeType.lowercase().substringBefore(';').trim()
+    val ext = uri.substringBefore('?').substringAfterLast('.', "").lowercase().takeIf { it.length in 2..4 }
+    return when {
+        m == "video/mp2t" || m == "video/mpeg-ts" || ext == "ts" || ext == "m2ts" -> "video/mpeg" to "ts"
+        m == "video/mp4" || m == "video/x-m4v" -> "video/mp4" to "mp4"
+        m == "video/quicktime" -> "video/quicktime" to "mov"
+        m == "video/x-matroska" || m == "video/mkv" -> "video/x-matroska" to "mkv"
+        m == "video/webm" -> "video/webm" to "webm"
+        m == "audio/mpeg" || m == "audio/mp3" -> "audio/mpeg" to "mp3"
+        m == "audio/mp4" || m == "audio/x-m4a" || m == "audio/aac" -> "audio/mp4" to "m4a"
+        m.startsWith("audio/") -> m to (ext ?: m.substringAfter('/'))
+        else -> (if (m.startsWith("video/")) m else "video/mp4") to (ext ?: "mp4")
+    }
+}
+
 /** A library item offered to TVs (Roku Media Player, Samsung/LG media apps, VLC…). */
 data class SharedMedia(
     val id: String,

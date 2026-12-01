@@ -70,11 +70,11 @@ class LocalMediaServer(private val context: Context) {
     @Volatile var dlnaRoutes: ((String, String, Map<String, String>, ByteArray) -> Reply?)? = null
 
     /** Like [publish] but the same [key] always gets the same address, so TVs can list and come back to it. */
-    fun publishStable(key: String, uri: Uri, mimeType: String, title: String): String? {
+    fun publishStable(key: String, uri: Uri, mimeType: String, title: String, extension: String? = null): String? {
         val base = start() ?: return null
         val id = "s" + key.hashCode().toUInt().toString(16) + key.length.toString(16)
         items[id] = Item(uri, mimeType)
-        val ext = mimeType.substringAfter('/').substringBefore(';').let { if (it == "mp2t") "ts" else if (it == "mpeg") "mp3" else it }
+        val ext = extension ?: mimeType.substringAfter('/').substringBefore(';').let { if (it == "mp2t") "ts" else if (it == "mpeg") "mp3" else it }
         val name = URLEncoder.encode(title.take(60).ifBlank { "media" }, "UTF-8").replace("+", "%20")
         return "$base/m/$id/$name.$ext"
     }

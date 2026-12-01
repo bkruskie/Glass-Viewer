@@ -37,4 +37,12 @@ class MediaServerProtocolTest {
         assertTrue(MediaServerProtocol.matchSearch("M-SEARCH * HTTP/1.1\r\nST: roku:ecp\r\n\r\n", "u1").isEmpty())
         assertTrue(MediaServerProtocol.searchAnswer("upnp:rootdevice", "u1", "http://x/d.xml").contains("USN: uuid:u1::upnp:rootdevice"))
     }
+
+    @Test
+    fun savedStreamsAreOfferedAsMpegTs() {
+        assertEquals("video/mpeg" to "ts", dlnaType("video/mp2t"))
+        assertEquals("video/mp4" to "mp4", dlnaType("video/mp4", "content://media/1"))
+        assertEquals("video/x-matroska" to "mkv", dlnaType("video/x-matroska"))
+        assertEquals("audio/mpeg" to "mp3", dlnaType("audio/mpeg"))
+    }
 }
