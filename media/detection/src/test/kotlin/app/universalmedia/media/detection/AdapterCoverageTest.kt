@@ -1,0 +1,115 @@
+package app.universalmedia.media.detection
+
+import app.universalmedia.core.model.Availability
+import app.universalmedia.core.model.DetectionOrigin
+import app.universalmedia.core.model.MediaFormat
+import app.universalmedia.media.detection.adapters.GenericWatchPageAdapter
+import app.universalmedia.media.detection.adapters.RedditAdapter
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AdapterCoverageTest {
+
+    private fun found(r: ResolveResult): List<app.universalmedia.core.model.DetectedMedia> =
+        (r as ResolveResult.Found).media
+
+    // ---- Generic watch page ----------------------------------------------------
+
+    private val watchHtml = """
+        <html><head>
+          <meta property="og:title" content="A talk worth watching">
+          <meta property="og:video" content="https://cdn.example.com/talk/master.m3u8">
+          <meta property="og:image" content="https://cdn.example.com/talk/poster.jpg">
+          <meta property="og:video:duration" content="630">
+          <script>var player = {sources:[{file:"https://cdn.example.com/talk/720.mp4"}]};</script>
+        </head><body></body></html>
+    """.trimIndent()
+
+    @Test
+    fun genericWatchPageReadsDeclaredMedia() = runBlocking {
+        val page = "https://talks.example.com/video/42"
+        val fetcher = FakeFetcher(bodies = mapOf(page to watchHtml))
+        val adapter = GenericWatchPageAdapter(fetcher)
+        assertTrue(adapter.matches(page))
+        val media = found(adapter.resolve(ResolveRequest(page, DetectionOrigin.IN_APP_BROWSER)))
+        // The HLS manifest is the primary source; the declared MP4 is a second entry.
+        val primary = media.first()
+        assertEquals(MediaFormat.HLS, primary.format)
+        assertEquals("A talk worth watching", primary.title)
+        assertEquals("https://cdn.example.com/talk/poster.jpg", primary.thumbnailUrl)
+        assertEquals(630_000L, primary.durationMs)
+        assertTrue(media.any { it.format == MediaFormat.MP4 })
+    }
+
+    @Test
+    fun genericWatchPageIgnoresPagesWithoutMedia() = runBlocking {
+        val page = "https://news.example.com/watch/story"
+        val fetcher = FakeFetcher(bodies = mapOf(page to "<html><head><title>Just text</title></head></html>"))
+        val r = GenericWatchPageAdapter(fetcher).resolve(ResolveRequest(page, DetectionOrigin.IN_APP_BROWSER))
+        assertTrue(r is ResolveResult.NotMedia)
+    }
+
+    @Test
+    fun genericWatchPageReportsSignIn() = runBlocking {
+        val page = "https://members.example.com/video/99"
+        val fetcher = FakeFetcher(errors = mapOf(page to 403))
+        val r = GenericWatchPageAdapter(fetcher).resolve(ResolveRequest(page, DetectionOrigin.IN_APP_BROWSER))
+        assertEquals(Availability.AUTH_REQUIRED, (r as ResolveResult.Unavailable).availability)
+    }
+
+    @Test
+    fun genericWatchPageMatchesOnlyVideoLikeUrls() {
+        val a = GenericWatchPageAdapter(FakeFetcher())
+        assertTrue(a.matches("https://site.example/watch?v=abc"))
+        assertTrue(a.matches("https://v.example.com/path"))
+        assertTrue(a.matches("https://site.example/embed/xyz"))
+        assertFalse(a.matches("https://site.example/about/team"))
+        assertFalse(a.matches("https://www.example.com/"))
+    }
+
+    // ---- Reddit ----------------------------------------------------------------
+
+    private val redditJson = """
+        [{"kind":"Listing","data":{"children":[{"kind":"t3","data":{
+            "title":"Otter does a trick",
+            "secure_media":{"reddit_video":{
+                "dash_url":"https://v.redd.it/abc123xyz/DASHPlaylist.mpd",
+                "fallback_url":"https://v.redd.it/abc123xyz/DASH_720.mp4?source=fallback",
+                "duration":17}}}}]}},
+         {"kind":"Listing","data":{"children":[]}}]
+    """.trimIndent()
+
+    @Test
+    fun redditPostResolvesDash() = runBlocking {
+        val post = "https://www.reddit.com/r/aww/comments/abc123/otter_does_a_trick/"
+        // Reddit JSON is fetched from the post URL + ".json" (trailing slash trimmed).
+        val fetcher = FakeFetcher(bodies = mapOf("https://www.reddit.com/r/aww/comments/abc123/otter_does_a_trick.json" to redditJson))
+        val media = found(RedditAdapter(fetcher).resolve(ResolveRequest(post, DetectionOrigin.IN_APP_BROWSER))).first()
+        assertEquals(MediaFormat.DASH, media.format)
+        assertEquals("Otter does a trick", media.title)
+        assertEquals("https://v.redd.it/abc123xyz/DASHPlaylist.mpd", media.mediaUrl)
+        assertEquals(17_000L, media.durationMs)
+    }
+
+    @Test
+    fun vredditLinkResolvesDirectly() = runBlocking {
+        val media = found(
+            RedditAdapter(FakeFetcher()).resolve(
+                ResolveRequest("https://v.redd.it/abc123xyz", DetectionOrigin.SHARE_INTENT, pageTitle = "Clip"),
+            ),
+        ).first()
+        assertEquals("https://v.redd.it/abc123xyz/DASHPlaylist.mpd", media.mediaUrl)
+        assertEquals(MediaFormat.DASH, media.format)
+    }
+
+    @Test
+    fun redditMatchesPostsAndVreddit() {
+        val a = RedditAdapter(FakeFetcher())
+        assertTrue(a.matches("https://www.reddit.com/r/x/comments/abc/t/"))
+        assertTrue(a.matches("https://v.redd.it/abc123"))
+        assertFalse(a.matches("https://www.reddit.com/r/x/"))
+    }
+}

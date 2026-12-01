@@ -9,8 +9,10 @@ import app.universalmedia.core.network.OkHttpManifestFetcher
 import app.universalmedia.media.detection.GenericMediaAdapter
 import app.universalmedia.media.detection.ManifestFetcher
 import app.universalmedia.media.detection.MediaDetectionEngine
+import app.universalmedia.media.detection.adapters.GenericWatchPageAdapter
 import app.universalmedia.media.detection.adapters.InternetArchiveAdapter
 import app.universalmedia.media.detection.adapters.PeerTubeAdapter
+import app.universalmedia.media.detection.adapters.RedditAdapter
 import app.universalmedia.media.download.DownloadEnvironment
 import app.universalmedia.media.download.DownloadEnvironmentProvider
 import app.universalmedia.media.download.MediaDownloadManager
@@ -164,6 +166,9 @@ class AppContainer(private val application: Application) {
             adapters = listOf(
                 InternetArchiveAdapter(manifestFetcher),
                 PeerTubeAdapter(manifestFetcher),
+                RedditAdapter(manifestFetcher),
+                // Broadest; tried last so a dedicated adapter above always wins.
+                GenericWatchPageAdapter(manifestFetcher),
             ),
             fallback = GenericMediaAdapter(manifestFetcher),
         )

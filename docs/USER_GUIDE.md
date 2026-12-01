@@ -15,7 +15,7 @@ Free, private, no account. Everything stays on your phone and your own Wi-Fi.
 3. Tap it to see each source (the small round button can be dragged anywhere and stays there) with a **preview picture**, grouped by quality (resolution, bitrate, estimated size, length). Tiny files (a few hundred KB) are usually hover previews, not the full video; the picture helps tell them apart.
 4. Choose **Play** to watch now or **Save** to download.
 
-The app looks at the requests a page makes, the stream links in its code, and what the page declares about its own video (the tags sites use for link previews and search engines), so the media button often lights up before you press play.
+The app looks at the requests a page makes, the stream links in its code, and what the page declares about its own video (the tags sites use for link previews and search engines), so the media button often lights up before you press play. On ordinary video pages without a built-in integration, it can also read the page's own HTML for the video it declares (Open Graph, schema.org, `<video>` tags, common players), so detection reaches a wide range of sites. **Reddit** videos (v.redd.it) are picked up from a post link or a shared v.redd.it link.
 
 **Playing in other apps (optional):** turn on *See what other apps are playing* (Settings, or the card on the browser start page). The start page then lists what other apps are playing; tap one to open its link when the app shares one, or to search the web for it. Android only shares titles, not the video itself; the permission is called *Notification access*, and Universal Media never reads your notifications.
 
