@@ -70,6 +70,7 @@ import app.universalmedia.media.cast.CastItem
 import app.universalmedia.core.model.DetectedMedia
 import app.universalmedia.core.model.MediaVariant
 import app.universalmedia.media.download.MediaDownloadManager
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -174,7 +175,11 @@ fun UniversalMediaRoot(
     LaunchedEffect(playerFullscreen) {
         if (!playerFullscreen) app.universalmedia.feature.player.PlayerOrientation.lock.value = null
     }
-    DisposableEffect(playerFullscreen, orientationLock) {
+    // "Turn with the phone": follow the motion sensor on every screen, even with Auto rotate off.
+    val rotateWithPhone by remember(container) { container.settings.settings.map { it.rotateWithPhone } }
+        .collectAsStateWithLifecycle(initialValue = true)
+    val freeRotation = if (rotateWithPhone) ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    DisposableEffect(playerFullscreen, orientationLock, freeRotation) {
         val activity = context.findActivity()
         val window = activity?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
@@ -188,13 +193,15 @@ fun UniversalMediaRoot(
                 size.width <= 0 || size.height <= 0 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 size.width * size.pixelWidthHeightRatio >= size.height * 1.1f -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 size.height >= size.width * size.pixelWidthHeightRatio * 1.1f -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-                else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                else -> freeRotation
             }
+        } else {
+            activity?.requestedOrientation = freeRotation
         }
         onDispose {
             if (playerFullscreen) {
                 controller?.show(WindowInsetsCompat.Type.systemBars())
-                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                activity?.requestedOrientation = freeRotation
             }
         }
     }

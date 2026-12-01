@@ -18,6 +18,8 @@ data class AppSettings(
     val blockThirdPartyCookies: Boolean = true,
     // Downloads (consumed by the download engine, Milestone 3)
     val wifiOnlyDownloads: Boolean = false,
+    /** Turn the app with the phone on every screen, even when the phone's Auto rotate is off. */
+    val rotateWithPhone: Boolean = true,
     val maxConcurrentDownloads: Int = 3,
     /** Storage Access Framework tree URI chosen by the user; null = Movies/Music "Universal Media". */
     val downloadTreeUri: String? = null,

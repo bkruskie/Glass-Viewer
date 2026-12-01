@@ -43,6 +43,8 @@ Videos protected by DRM (most paid streaming services) can't be saved; the app s
 - Turn the phone sideways for fullscreen and upright again to leave it (uses the phone's motion sensor, so it works even with auto-rotate off); picture-in-picture when you leave the app.
 - Playlists: Previous / Next and **Up next** appear while a list plays.
 
+**Turning the phone:** the app turns between portrait and landscape on every screen whenever you turn the phone, even with the phone's Auto rotate off (Settings › *Turn with the phone* to switch this off).
+
 ## Library
 
 - Everything you download, plus files you add with **Add files**. Search, filter (video, audio, favorites) and **Sort**.

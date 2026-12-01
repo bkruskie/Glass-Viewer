@@ -154,6 +154,11 @@ fun SettingsScreen(
                 }
             }
             SwitchRow(
+                "Turn with the phone",
+                "Rotate between portrait and landscape on every screen, even when the phone's Auto rotate is off",
+                settings.rotateWithPhone,
+            ) { v -> update { it.copy(rotateWithPhone = v) } }
+            SwitchRow(
                 "Download on Wi-Fi only",
                 "Wait for Wi-Fi before starting downloads",
                 settings.wifiOnlyDownloads,
