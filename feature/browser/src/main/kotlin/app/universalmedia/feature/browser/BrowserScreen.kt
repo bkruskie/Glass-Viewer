@@ -259,7 +259,7 @@ private fun DetectedMediaButton(visible: Boolean, count: Int, onClick: () -> Uni
     val prefs = remember { context.getSharedPreferences("browser_ui", android.content.Context.MODE_PRIVATE) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
-        val sizePx = with(density) { 48.dp.toPx() }
+        val sizePx = with(density) { 56.dp.toPx() }
         val marginPx = with(density) { 12.dp.toPx() }
         val maxX = (constraints.maxWidth - sizePx - marginPx).coerceAtLeast(marginPx)
         val maxY = (constraints.maxHeight - sizePx - marginPx).coerceAtLeast(marginPx)
@@ -274,12 +274,10 @@ private fun DetectedMediaButton(visible: Boolean, count: Int, onClick: () -> Uni
             exit = scaleOut() + fadeOut(),
             modifier = Modifier.offset { androidx.compose.ui.unit.IntOffset(x.toInt(), y.toInt()) },
         ) {
+            // Outer box is a little bigger than the circle so the count badge can sit on its edge uncut.
             Box(
                 Modifier
-                    .size(48.dp)
-                    .shadow(6.dp, CircleShape)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .size(56.dp)
                     .pointerInput(maxX, maxY) {
                         detectDragGestures(
                             onDragEnd = { prefs.edit().putFloat("media_x", fx).putFloat("media_y", fy).apply() },
@@ -290,30 +288,43 @@ private fun DetectedMediaButton(visible: Boolean, count: Int, onClick: () -> Uni
                             fx = (fx + drag.x / span).coerceIn(0f, 1f)
                             fy = (fy + drag.y / spanY).coerceIn(0f, 1f)
                         }
-                    }
-                    .clickable(onClickLabel = "Show media found on this page", onClick = onClick),
-                contentAlignment = Alignment.Center,
+                    },
             ) {
-                Icon(
-                    Icons.Rounded.Download,
-                    contentDescription = if (count == 1) "1 media found" else "$count media found",
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(22.dp),
-                )
+                Box(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .size(48.dp)
+                        .shadow(6.dp, CircleShape)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .clickable(onClickLabel = "Show media found on this page", onClick = onClick),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Rounded.Download,
+                        contentDescription = if (count == 1) "1 media found" else "$count media found",
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
                 Box(
                     Modifier
                         .align(Alignment.TopEnd)
-                        .padding(2.dp)
-                        .size(18.dp)
+                        .size(22.dp)
+                        .shadow(2.dp, CircleShape)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.primary),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
-                        if (count > 9) "9+" else count.toString(),
-                        style = MaterialTheme.typography.labelSmall,
+                        if (count > 99) "99+" else count.toString(),
                         color = MaterialTheme.colorScheme.onPrimary,
-                        fontSize = 10.sp,
+                        fontSize = if (count > 9) 9.sp else 11.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        style = androidx.compose.ui.text.TextStyle(
+                            lineHeight = 11.sp,
+                            platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                        ),
                     )
                 }
             }
