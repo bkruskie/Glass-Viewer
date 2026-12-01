@@ -186,5 +186,11 @@ class UniversalMediaApp : Application(), DownloadEnvironmentProvider, PlaybackHo
         container.appScope.launch { runCatching { container.downloads.restoreQueue() } }
         // Library sharing stays on across restarts if the user turned it on.
         container.appScope.launch { runCatching { container.libraryShare.restore() } }
+        // While sharing with TVs, make sure saved MP4s have their index first (they start instead of stalling).
+        container.appScope.launch {
+            container.libraryShare.running.collect { on ->
+                if (on) runCatching { container.mp4Converter.prepareForTv(container.database.mediaItemDao().observeAll().first()) }
+            }
+        }
     }
 }

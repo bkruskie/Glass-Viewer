@@ -50,7 +50,10 @@ class Mp4Converter(private val env: DownloadEnvironment) {
     private val _progress = MutableStateFlow<Progress?>(null)
     val progress: StateFlow<Progress?> = _progress.asStateFlow()
     // Runs apart from any screen, so leaving the screen doesn't stop a conversion.
-    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+    private val scope = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + Dispatchers.Default +
+            kotlinx.coroutines.CoroutineExceptionHandler { _, e -> android.util.Log.w("Mp4Converter", "Conversion failed", e) },
+    )
     private val work = kotlinx.coroutines.channels.Channel<MediaItemEntity>(kotlinx.coroutines.channels.Channel.UNLIMITED)
     private var batchOk = 0
     private var batchTotal = 0
@@ -92,6 +95,45 @@ class Mp4Converter(private val env: DownloadEnvironment) {
         }
     }
 
+    @Volatile private var preparing = false
+
+    /**
+     * Makes saved MP4s start quickly on TVs: moves each file's index to the front when it's at
+     * the end (MP4s made on phones, including earlier conversions). Runs quietly in the background;
+     * files the app can't write to are left as they are.
+     */
+    fun prepareForTv(items: List<MediaItemEntity>) {
+        if (preparing) return
+        preparing = true
+        scope.launch(Dispatchers.IO) {
+            try {
+                val resolver = env.context.contentResolver
+                val dir = File(env.context.cacheDir, "convert").apply { mkdirs() }
+                for (item in items) {
+                    val mime = item.mimeType?.lowercase().orEmpty()
+                    if (mime != "video/mp4" && !item.uri.lowercase().substringBefore('?').endsWith(".mp4")) continue
+                    if (item.id == _queue.value.current) continue
+                    val uri = Uri.parse(item.uri)
+                    val tmp = File(dir, "${item.id}.tv.mp4")
+                    runCatching {
+                        val changed = resolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                            java.io.FileInputStream(pfd.fileDescriptor).channel.use { ch ->
+                                if (FastStart.isFastStart(ch)) false else FastStart.process(ch, tmp)
+                            }
+                        } ?: false
+                        if (changed) {
+                            (resolver.openOutputStream(uri, "wt") ?: error("not writable")).use { o -> tmp.inputStream().use { it.copyTo(o, 1 shl 20) } }
+                            env.mediaItemDao.replaceFile(item.id, item.uri, item.mimeType ?: "video/mp4", tmp.length())
+                        }
+                    }
+                    tmp.delete()
+                }
+            } finally {
+                preparing = false
+            }
+        }
+    }
+
     /** Adds videos to convert, one after another. Ones already waiting or converting are skipped. */
     fun enqueue(items: List<MediaItemEntity>) {
         val q = _queue.value
@@ -115,7 +157,17 @@ class Mp4Converter(private val env: DownloadEnvironment) {
             }
             _progress.value = Progress(item.title, index, count, 100)
             check(out.length() > 0) { "Nothing was written" }
-            verify(Uri.parse(item.uri), out)
+            // Index first, so TVs (Roku) can start playing without fetching the end of the file.
+            val fast = File(dir, "${item.id}.fast.mp4").apply { delete() }
+            val final = if (withContext(Dispatchers.IO) { runCatching { FastStart.process(out, fast) }.getOrDefault(false) }) {
+                out.delete()
+                fast.renameTo(out)
+                out
+            } else {
+                fast.delete()
+                out
+            }
+            verify(Uri.parse(item.uri), final)
             val target = DownloadStorage(context).publish(
                 out, FileNames.build(item.title, null, "mp4"), "video/mp4", isAudio = false,
                 treeUri = null,
@@ -144,6 +196,13 @@ class Mp4Converter(private val env: DownloadEnvironment) {
         }
         try {
             suspendCancellableCoroutine { cont ->
+                // Repackage only (never re-compress): re-encoding big or 4K videos can run the phone out of
+                // memory and close the app. A format that can't be repackaged fails cleanly instead.
+                val composition = androidx.media3.transformer.Composition.Builder(
+                    androidx.media3.transformer.EditedMediaItemSequence(
+                        androidx.media3.transformer.EditedMediaItem.Builder(MediaItem.fromUri(input)).build(),
+                    ),
+                ).setTransmuxAudio(true).setTransmuxVideo(true).build()
                 val t = Transformer.Builder(env.context)
                     .addListener(object : Transformer.Listener {
                         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
@@ -151,12 +210,20 @@ class Mp4Converter(private val env: DownloadEnvironment) {
                         }
 
                         override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                            if (cont.isActive) cont.resumeWith(Result.failure(exportException))
+                            val reason = when (exportException.errorCode) {
+                                ExportException.ERROR_CODE_MUXING_FAILED, ExportException.ERROR_CODE_MUXING_TIMEOUT ->
+                                    "its video or sound format can't go in an MP4 without re-compressing"
+                                ExportException.ERROR_CODE_IO_FILE_NOT_FOUND, ExportException.ERROR_CODE_IO_NO_PERMISSION -> "the file couldn't be read"
+                                ExportException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, ExportException.ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED ->
+                                    "its format isn't supported for MP4"
+                                else -> exportException.errorCodeName.lowercase().replace('_', ' ')
+                            }
+                            if (cont.isActive) cont.resumeWith(Result.failure(IllegalStateException(reason, exportException)))
                         }
                     })
                     .build()
                 transformer = t
-                t.start(MediaItem.fromUri(input), out.absolutePath)
+                t.start(composition, out.absolutePath)
                 cont.invokeOnCancellation { t.cancel() }
             }
         } finally {
@@ -179,7 +246,22 @@ class Mp4Converter(private val env: DownloadEnvironment) {
         }
         val (_, inAudio) = runCatching { tracks { it.setDataSource(env.context, input, null) } }.getOrDefault(true to false)
         val (outVideo, outAudio) = tracks { it.setDataSource(out.absolutePath) }
-        check(outVideo) { "The converted file has no picture" }
-        check(!inAudio || outAudio) { "The converted file lost its sound" }
+        check(outVideo) { "the converted file has no picture" }
+        check(!inAudio || outAudio) { "the converted file lost its sound" }
+        // Same length as the original (within 5 %), so a cut-short file never replaces it.
+        fun duration(setup: (android.media.MediaMetadataRetriever) -> Unit): Long? = runCatching {
+            val r = android.media.MediaMetadataRetriever()
+            try {
+                setup(r)
+                r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+            } finally {
+                r.release()
+            }
+        }.getOrNull()
+        val before = duration { it.setDataSource(env.context, input) }
+        val after = duration { it.setDataSource(out.absolutePath) }
+        if (before != null && before > 10_000 && after != null) {
+            check(after >= before * 0.95) { "the converted file came out shorter than the original" }
+        }
     }
 }
