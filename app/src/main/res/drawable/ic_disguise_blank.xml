@@ -1,4 +1,12 @@
-<!-- Fully transparent: the "hidden" app icon. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#00000000" android:pathData="M0,0h1v1h-1z"/>
+<!-- Glass: a soft sheen in the top-left corner and a faint edge, nothing else. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M18,18h46c-14,6 -30,20 -46,40z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="18" android:startY="18" android:endX="50" android:endY="50"
+                android:startColor="#66FFFFFF" android:endColor="#00FFFFFF" />
+        </aapt:attr>
+    </path>
+    <path android:strokeColor="#40FFFFFF" android:strokeWidth="1.5"
+        android:pathData="M30,19h48a11,11 0,0 1,11 11v48a11,11 0,0 1,-11 11h-48a11,11 0,0 1,-11 -11v-48a11,11 0,0 1,11 -11z" />
 </vector>

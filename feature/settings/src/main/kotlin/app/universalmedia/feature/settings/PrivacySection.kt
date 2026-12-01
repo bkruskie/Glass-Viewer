@@ -53,6 +53,8 @@ class PrivacyActions(
     val setDisguise: (String) -> Unit,
     /** Adds a home-screen shortcut with this picture (null = none) and name; false if the home screen refuses. */
     val pinShortcut: (Uri?, String) -> Boolean,
+    /** Adds a home-screen shortcut whose icon is this full-bleed picture (cut from the wallpaper), with no name. */
+    val pinWallpaperShortcut: (android.graphics.Bitmap) -> Boolean,
     /** Moves already-saved public files into the app; returns a one-line summary. */
     val movePrivate: suspend () -> String,
 )
@@ -75,6 +77,14 @@ internal fun PrivacySection(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         picture = uri
         naming = true
+    }
+    var explainBlend by remember { mutableStateOf(false) }
+    var shot by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    val shotPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            shot = loadScreenshot(context, uri)
+            if (shot == null) Toast.makeText(context, "Couldn't open that picture", Toast.LENGTH_SHORT).show()
+        }
     }
 
     switchRow(
@@ -131,7 +141,7 @@ internal fun PrivacySection(
                     Image(painterResource(o.icon), contentDescription = null, modifier = Modifier.size(56.dp))
                 }
                 Text(
-                    if (o.id == "Blank") "Invisible" else o.label,
+                    if (o.id == "Blank") "Glass" else o.label,
                     style = MaterialTheme.typography.labelSmall,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
@@ -141,8 +151,12 @@ internal fun PrivacySection(
         }
     }
     clickRow(
+        "Blend into your wallpaper (best for hiding)",
+        "A nameless shortcut that shows the bit of wallpaper behind it, so it practically disappears. Pair with Glass above.",
+    ) { explainBlend = true }
+    clickRow(
         "Home-screen shortcut with your own picture",
-        "Pick any photo and name (or no name). Pair it with Invisible above so only your shortcut shows.",
+        "Pick any photo and name (or no name). Pair it with Glass above so only your shortcut stands out.",
     ) {
         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
@@ -150,15 +164,15 @@ internal fun PrivacySection(
     confirm?.let { o ->
         AlertDialog(
             onDismissRequest = { confirm = null },
-            title = { Text(if (o.id == "Blank") "Make the app invisible?" else "Show the app as “${o.label}”?") },
+            title = { Text(if (o.id == "Blank") "Make the app glass?" else "Show the app as “${o.label}”?") },
             text = {
                 Text(
                     (
-                        if (o.id == "Blank") "The app gets a see-through icon and no name. "
+                        if (o.id == "Blank") "The app gets a frosted-glass icon and no name. "
                         else "The app's icon and name change to ${o.label}. "
                         ) +
                         "Your current home-screen icon will be removed; add the new one from the app drawer. " +
-                        "Some phones draw a faint outline around see-through icons. Change it back here any time.",
+                        "Some phones show see-through icons darker than intended. For a near-perfect match, use Blend into your wallpaper below. Change it back here any time.",
                 )
             },
             confirmButton = {
@@ -169,6 +183,43 @@ internal fun PrivacySection(
                 }) { Text("Change") }
             },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("Cancel") } },
+        )
+    }
+
+    if (explainBlend) {
+        AlertDialog(
+            onDismissRequest = { explainBlend = false },
+            title = { Text("Blend into your wallpaper") },
+            text = {
+                Text(
+                    "1. Go to the home-screen page where you want the hidden icon, with an empty spot for it.\n" +
+                        "2. Take a screenshot (power + volume down).\n" +
+                        "3. Come back here, tap Pick screenshot, and put the square over that empty spot.\n\n" +
+                        "Then drop the new shortcut on exactly that spot. If you change your wallpaper, make a new one.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    explainBlend = false
+                    shotPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                }) { Text("Pick screenshot") }
+            },
+            dismissButton = { TextButton(onClick = { explainBlend = false }) { Text("Cancel") } },
+        )
+    }
+    shot?.let { bitmap ->
+        WallpaperBlendDialog(
+            shot = bitmap,
+            onDone = { icon ->
+                shot = null
+                val ok = actions.pinWallpaperShortcut(icon)
+                Toast.makeText(
+                    context,
+                    if (ok) "Confirm on the home screen, then drag it onto the spot you chose" else "This home screen doesn't let apps add shortcuts",
+                    Toast.LENGTH_LONG,
+                ).show()
+            },
+            onDismiss = { shot = null },
         )
     }
 

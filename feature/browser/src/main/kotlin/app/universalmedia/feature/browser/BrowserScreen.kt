@@ -81,6 +81,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.focus.onFocusChanged
@@ -225,7 +233,7 @@ fun BrowserScreen(
                 visible = organized.isNotEmpty() && !tab.isStartPage,
                 count = organized.size,
                 onClick = { sheet = BrowserSheet.MEDIA },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                modifier = Modifier.matchParentSize(),
             )
         }
     }
@@ -246,19 +254,70 @@ fun BrowserScreen(
 /** Kept outside any Row/Column scope so the plain AnimatedVisibility overload is used. */
 @Composable
 private fun DetectedMediaButton(visible: Boolean, count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = scaleIn() + fadeIn(),
-        exit = scaleOut() + fadeOut(),
-        modifier = modifier,
-    ) {
-        ExtendedFloatingActionButton(
-            onClick = onClick,
-            icon = { Icon(Icons.Rounded.Download, contentDescription = null) },
-            text = { Text(if (count == 1) "1 media found" else "$count media found") },
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        )
+    // A small round button with the count on it. Drag it anywhere; it stays where you leave it.
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("browser_ui", android.content.Context.MODE_PRIVATE) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val sizePx = with(density) { 48.dp.toPx() }
+        val marginPx = with(density) { 12.dp.toPx() }
+        val maxX = (constraints.maxWidth - sizePx - marginPx).coerceAtLeast(marginPx)
+        val maxY = (constraints.maxHeight - sizePx - marginPx).coerceAtLeast(marginPx)
+        // Saved as fractions of the space, so it lands in the same place after rotating.
+        var fx by remember { mutableStateOf(prefs.getFloat("media_x", 1f)) }
+        var fy by remember { mutableStateOf(prefs.getFloat("media_y", 1f)) }
+        val x = marginPx + (maxX - marginPx) * fx
+        val y = marginPx + (maxY - marginPx) * fy
+        AnimatedVisibility(
+            visible = visible,
+            enter = scaleIn() + fadeIn(),
+            exit = scaleOut() + fadeOut(),
+            modifier = Modifier.offset { androidx.compose.ui.unit.IntOffset(x.toInt(), y.toInt()) },
+        ) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .shadow(6.dp, CircleShape)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .pointerInput(maxX, maxY) {
+                        detectDragGestures(
+                            onDragEnd = { prefs.edit().putFloat("media_x", fx).putFloat("media_y", fy).apply() },
+                        ) { change, drag ->
+                            change.consume()
+                            val span = (maxX - marginPx).coerceAtLeast(1f)
+                            val spanY = (maxY - marginPx).coerceAtLeast(1f)
+                            fx = (fx + drag.x / span).coerceIn(0f, 1f)
+                            fy = (fy + drag.y / spanY).coerceIn(0f, 1f)
+                        }
+                    }
+                    .clickable(onClickLabel = "Show media found on this page", onClick = onClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.Download,
+                    contentDescription = if (count == 1) "1 media found" else "$count media found",
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(22.dp),
+                )
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(2.dp)
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        if (count > 9) "9+" else count.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontSize = 10.sp,
+                    )
+                }
+            }
+        }
     }
 }
 

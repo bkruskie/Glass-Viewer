@@ -182,6 +182,10 @@ class UniversalMediaApp : Application(), DownloadEnvironmentProvider, PlaybackHo
 
     override fun onCreate() {
         super.onCreate()
+        // The ":convert" process only converts videos; it must not start servers or downloads.
+        val processName = if (android.os.Build.VERSION.SDK_INT >= 28) getProcessName()
+        else runCatching { java.io.File("/proc/self/cmdline").readText().trim('\u0000') }.getOrDefault("")
+        if (processName.endsWith(":convert")) return
         CrashReporter.install(this)
         container = AppContainer(this)
         container.appScope.launch { runCatching { container.downloads.restoreQueue() } }

@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <application>
+        <!-- MP4 conversion runs in its own process, so a crash in the phone's video tools can't close the app. -->
+        <service
+            android:name=".ConvertService"
+            android:exported="false"
+            android:process=":convert"
+            android:foregroundServiceType="dataSync" />
+    </application>
+</manifest>

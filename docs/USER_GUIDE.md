@@ -12,7 +12,7 @@ Free, private, no account. Everything stays on your phone and your own Wi-Fi.
 
 1. Open **Browser** and go to any site.
 2. When a page has video or audio, a **media** button appears with the number found.
-3. Tap it to see each source with a **preview picture**, grouped by quality (resolution, bitrate, estimated size, length). Tiny files (a few hundred KB) are usually hover previews, not the full video; the picture helps tell them apart.
+3. Tap it to see each source (the small round button can be dragged anywhere and stays there) with a **preview picture**, grouped by quality (resolution, bitrate, estimated size, length). Tiny files (a few hundred KB) are usually hover previews, not the full video; the picture helps tell them apart.
 4. Choose **Play** to watch now or **Save** to download.
 
 The app looks at the requests a page makes, the stream links in its code, and what the page declares about its own video (the tags sites use for link previews and search engines), so the media button often lights up before you press play.
@@ -67,7 +67,7 @@ Your phone and TV must be on the same Wi-Fi.
 
 While something plays on the TV, a small remote sits above the bottom bar on every screen (tap the title for the full remote in Connect). This also appears when a **Roku plays from your shared library**: pause/play, back (Instant Replay), a short fast-forward and stop all work from the phone. Connect shows the full remote: play/pause, seek, ±10 s, volume, stop. The phone stays free for other things.
 
-**Share library with TVs** (Connect › More ways): the phone shows up as a media library on your Wi-Fi. Any TV media app that browses DLNA libraries can play from it: Roku Media Player, Samsung and LG media players, VLC, Xbox, PlayStation. Read-only, local network only, off until you turn it on. Saved streams (.ts) play on Roku but can't be paused or skipped there: use **Convert all to MP4** on that card, or **Convert to MP4…** in the Library: tick one or many videos (any that aren't MP4: .ts, .webm, .mkv, .mov) and press Convert. They convert one after another, each showing Waiting / % / Now MP4; you can add more while it runs. Same quality where possible; each original is replaced only after its MP4 checks out.
+**Share library with TVs** (Connect › More ways): the phone shows up as a media library on your Wi-Fi. Any TV media app that browses DLNA libraries can play from it: Roku Media Player, Samsung and LG media players, VLC, Xbox, PlayStation. Read-only, local network only, off until you turn it on. Saved streams (.ts) play on Roku but can't be paused or skipped there: use **Convert all to MP4** on that card, or **Convert to MP4…** in the Library: tick one or many videos (any that aren't MP4: .ts, .webm, .mkv, .mov) and press Convert. They convert one after another, each showing Waiting / % / Now MP4; you can add more while it runs. Same quality; each original is replaced only after its MP4 checks out. Converting runs separately from the app, so a file the phone can't handle can't close the app; it's just marked as not converted.
 
 ## Connect: mirror your whole screen
 
@@ -87,7 +87,7 @@ Only someone with that address can connect. Sharing stops when you tap Stop or a
 ## Privacy
 
 - **Private downloads (on by default):** new downloads, conversions and files received over Wi-Fi are kept inside the app, not in Gallery, file managers or other apps. Settings › Privacy › *Move saved videos into the app* hides ones saved before. Private files are deleted if you uninstall the app: copy out anything you want to keep first (Library › ⋮ › Copy to phone folder).
-- **App icon and name:** Settings › Privacy: show the app as Calculator, Notes, Weather or Clock, or make it invisible (see-through icon, no name). Recent apps shows the same name and hides the screen preview (Android 13+). *Home-screen shortcut with your own picture* adds a shortcut with any photo and name, or no name.
+- **App icon and name:** Settings › Privacy: show the app as Calculator, Notes, Weather or Clock, or **Glass** (a frosted, see-through-looking icon with no name). Some phones (Samsung) can't show truly see-through icons; for the best hiding, use **Blend into your wallpaper**: take a screenshot of your home screen, place the square on the empty spot, and the app makes a nameless shortcut from that piece of wallpaper (optionally with a frosted-glass effect). Recent apps shows the same name and hides the screen preview (Android 13+). *Home-screen shortcut with your own picture* adds a shortcut with any photo and name, or no name.
 
 - No accounts, ads, analytics or cloud. Nothing leaves the phone except pages you open and devices on your own Wi-Fi.
 - The phone's small servers (casting, transfer, browser mirroring) use random ports and secret addresses, and stop when you stop.

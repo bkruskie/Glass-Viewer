@@ -410,6 +410,7 @@ fun UniversalMediaRoot(
                                 current = { app.universalmedia.privacy.AppDisguise.current(context) },
                                 setDisguise = { app.universalmedia.privacy.AppDisguise.apply(context, it) },
                                 pinShortcut = { uri, name -> app.universalmedia.privacy.AppDisguise.pinShortcut(context, uri, name) },
+                                pinWallpaperShortcut = { icon -> app.universalmedia.privacy.AppDisguise.pinWallpaperShortcut(context, icon) },
                                 movePrivate = {
                                     val items = container.database.mediaItemDao().observeAll().first()
                                     val r = app.universalmedia.media.download.PrivateLibrary.moveIn(container.downloadEnvironment, items)

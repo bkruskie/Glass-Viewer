@@ -27,7 +27,7 @@ object AppDisguise {
         DisguiseOption("Notes", "Notes", R.drawable.ic_disguise_notes, 0xFFFFEE58),
         DisguiseOption("Weather", "Weather", R.drawable.ic_disguise_weather, 0xFF42A5F5),
         DisguiseOption("Clock", "Clock", R.drawable.ic_disguise_clock, 0xFF26A69A),
-        DisguiseOption("Blank", "Invisible (no picture, no name)", R.drawable.ic_disguise_blank, 0x00000000),
+        DisguiseOption("Blank", "Glass (see-through look, no name)", R.drawable.ic_disguise_blank, 0x40B0C4DE),
     )
 
     private fun component(context: Context, id: String) = ComponentName(context.packageName, "app.universalmedia.disguise.$id")
@@ -70,6 +70,17 @@ object AppDisguise {
         val shortcut = ShortcutInfoCompat.Builder(context, "custom-" + System.currentTimeMillis())
             .setShortLabel(name.ifBlank { context.getString(R.string.disguise_blank) })
             .setIcon(icon)
+            .setIntent(Intent(Intent.ACTION_MAIN).setClass(context, MainActivity::class.java))
+            .build()
+        return ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)
+    }
+
+    /** A nameless shortcut whose icon is [fullBleed] (a piece of the wallpaper), drawn edge to edge. */
+    fun pinWallpaperShortcut(context: Context, fullBleed: Bitmap): Boolean {
+        if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) return false
+        val shortcut = ShortcutInfoCompat.Builder(context, "blend-" + System.currentTimeMillis())
+            .setShortLabel(context.getString(R.string.disguise_blank))
+            .setIcon(IconCompat.createWithAdaptiveBitmap(fullBleed))
             .setIntent(Intent(Intent.ACTION_MAIN).setClass(context, MainActivity::class.java))
             .build()
         return ShortcutManagerCompat.requestPinShortcut(context, shortcut, null)

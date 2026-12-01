@@ -3,23 +3,15 @@ package app.universalmedia.media.download
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
-import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.transformer.Composition
-import androidx.media3.transformer.ExportException
-import androidx.media3.transformer.ExportResult
-import androidx.media3.transformer.ProgressHolder
-import androidx.media3.transformer.Transformer
 import app.universalmedia.core.database.MediaItemEntity
 import java.io.File
-import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
 /**
@@ -182,54 +174,40 @@ class Mp4Converter(private val env: DownloadEnvironment) {
         }
     }
 
-    private suspend fun export(input: Uri, out: File, onProgress: (Int) -> Unit) = withContext(Dispatchers.Main) {
-        var transformer: Transformer? = null
-        val holder = ProgressHolder()
-        // Progress is read while the export runs and stopped as soon as it ends (it used to keep
-        // running, which held the conversion at 99% forever).
-        val poll = launch {
-            while (true) {
-                transformer?.let { t ->
-                    if (t.getProgress(holder) == Transformer.PROGRESS_STATE_AVAILABLE) onProgress(holder.progress.coerceAtMost(99))
+    /**
+     * Runs the re-packaging in [ConvertService]'s own process. If that process dies (the phone's
+     * video tools crashed on this file), the app stays open and this fails with a clear reason.
+     */
+    private suspend fun export(input: Uri, out: File, onProgress: (Int) -> Unit) {
+        val done = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val lastHeard = java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis())
+        val reply = object : android.os.ResultReceiver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onReceiveResult(resultCode: Int, resultData: android.os.Bundle?) {
+                lastHeard.set(System.currentTimeMillis())
+                when (resultCode) {
+                    ConvertService.RESULT_PROGRESS -> resultData?.getInt(ConvertService.KEY_PERCENT, -1)?.takeIf { it >= 0 }
+                        ?.let { onProgress(it.coerceAtMost(99)) }
+                    ConvertService.RESULT_DONE -> done.complete(Unit)
+                    ConvertService.RESULT_ERROR -> done.completeExceptionally(
+                        IllegalStateException(resultData?.getString(ConvertService.KEY_MESSAGE) ?: "couldn't convert"),
+                    )
                 }
-                delay(500)
             }
         }
         try {
-            suspendCancellableCoroutine { cont ->
-                // Repackage only (never re-compress): re-encoding big or 4K videos can run the phone out of
-                // memory and close the app. A format that can't be repackaged fails cleanly instead.
-                val composition = androidx.media3.transformer.Composition.Builder(
-                    androidx.media3.transformer.EditedMediaItemSequence(
-                        androidx.media3.transformer.EditedMediaItem.Builder(MediaItem.fromUri(input)).build(),
-                    ),
-                ).setTransmuxAudio(true).setTransmuxVideo(true).build()
-                val t = Transformer.Builder(env.context)
-                    .addListener(object : Transformer.Listener {
-                        override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                            if (cont.isActive) cont.resume(Unit)
-                        }
-
-                        override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
-                            val reason = when (exportException.errorCode) {
-                                ExportException.ERROR_CODE_MUXING_FAILED, ExportException.ERROR_CODE_MUXING_TIMEOUT ->
-                                    "its video or sound format can't go in an MP4 without re-compressing"
-                                ExportException.ERROR_CODE_IO_FILE_NOT_FOUND, ExportException.ERROR_CODE_IO_NO_PERMISSION -> "the file couldn't be read"
-                                ExportException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, ExportException.ERROR_CODE_ENCODING_FORMAT_UNSUPPORTED ->
-                                    "its format isn't supported for MP4"
-                                else -> exportException.errorCodeName.lowercase().replace('_', ' ')
-                            }
-                            if (cont.isActive) cont.resumeWith(Result.failure(IllegalStateException(reason, exportException)))
-                        }
-                    })
-                    .build()
-                transformer = t
-                t.start(composition, out.absolutePath)
-                cont.invokeOnCancellation { t.cancel() }
-            }
-        } finally {
-            poll.cancel()
+            ConvertService.start(env.context, input, out.absolutePath, reply)
+        } catch (e: Exception) {
+            throw IllegalStateException("open the app to convert (Android blocked starting it in the background)")
         }
+        // Wait for the result, checking the converter is still alive.
+        while (!done.isCompleted) {
+            delay(1_000)
+            if (System.currentTimeMillis() - lastHeard.get() > 20_000) {
+                runCatching { env.context.stopService(android.content.Intent(env.context, ConvertService::class.java)) }
+                throw IllegalStateException("the phone's video tools stopped on this file")
+            }
+        }
+        done.await()
         onProgress(100)
     }
 
