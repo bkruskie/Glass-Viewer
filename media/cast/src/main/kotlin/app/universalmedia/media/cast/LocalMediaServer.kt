@@ -199,7 +199,7 @@ class LocalMediaServer(private val context: Context) {
     private fun serveMedia(path: String, method: String, headers: Map<String, String>, out: OutputStream, client: String? = null) {
         val id = path.removePrefix("/m/").substringBefore('/')
         val item = items[id] ?: return respond(out, 404, "text/plain", "Not found".toByteArray())
-        if (method == "GET" && id.startsWith("s") && client != null) {
+        if (method == "GET" && id.startsWith("s") && client != null && !item.mimeType.startsWith("image/")) {
             runCatching { onLibraryPlay?.invoke(item.title, item.uri.toString(), item.mimeType, client) }
         }
         val afd = context.contentResolver.openAssetFileDescriptor(item.uri, "r")

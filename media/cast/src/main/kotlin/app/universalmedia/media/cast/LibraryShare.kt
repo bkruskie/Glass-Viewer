@@ -26,6 +26,8 @@ data class LibraryEntry(
     val mimeType: String,
     val sizeBytes: Long?,
     val durationMs: Long?,
+    /** Path of the item's preview picture in app storage, if one was made. */
+    val thumbnailPath: String? = null,
 )
 
 /**
@@ -137,7 +139,10 @@ class LibraryShare(
     private fun shared(): List<SharedMedia> = runBlocking { runCatching { library() }.getOrDefault(emptyList()) }.mapNotNull { e ->
         val (mime, ext) = dlnaType(e.mimeType, e.uri)
         val url = server.publishStable(e.id, Uri.parse(e.uri), mime, e.title, ext) ?: return@mapNotNull null
-        SharedMedia(e.id, e.title, mime, e.sizeBytes, e.durationMs, url)
+        val art = e.thumbnailPath?.let { java.io.File(it) }?.takeIf { it.isFile }?.let { file ->
+            server.publishStable("art-" + e.id, Uri.fromFile(file), "image/jpeg", e.title, "jpg")
+        }
+        SharedMedia(e.id, e.title, mime, e.sizeBytes, e.durationMs, url, art)
     }
 
     // ---- SSDP: answer searches, announce ourselves ----

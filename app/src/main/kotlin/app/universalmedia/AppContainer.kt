@@ -113,6 +113,7 @@ class AppContainer(private val application: Application) {
                         mimeType = item.mimeType ?: "video/mp4",
                         sizeBytes = item.sizeBytes,
                         durationMs = item.durationMs,
+                        thumbnailPath = item.thumbnailPath,
                     )
                 }
             },

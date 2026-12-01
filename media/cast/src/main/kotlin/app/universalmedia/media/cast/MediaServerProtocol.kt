@@ -30,6 +30,8 @@ data class SharedMedia(
     val durationMs: Long?,
     /** Filled in by the server: where the TV fetches the file. */
     val url: String = "",
+    /** A preview picture (JPEG) the TV shows as the item's poster; filled in by the server. */
+    val artUrl: String? = null,
 )
 
 /**
@@ -160,6 +162,7 @@ ${stateVar("SourceProtocolInfo", "string", true)}${stateVar("SinkProtocolInfo", 
         }
         return "<item id=\"i:${DlnaProtocol.escape(m.id)}\" parentID=\"$parent\" restricted=\"1\">" +
             "<dc:title>${DlnaProtocol.escape(m.title)}</dc:title><upnp:class>$cls</upnp:class>" +
+            (m.artUrl?.let { "<upnp:albumArtURI dlna:profileID=\"JPEG_TN\">${DlnaProtocol.escape(it)}</upnp:albumArtURI>" } ?: "") +
             "<res $attrs>${DlnaProtocol.escape(m.url)}</res></item>"
     }
 
