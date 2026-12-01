@@ -12,6 +12,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.universalmedia.core.database.MediaItemDao
 import app.universalmedia.core.database.MediaItemEntity
+import app.universalmedia.media.download.Mp4Converter
 import app.universalmedia.core.database.PlaylistDao
 import app.universalmedia.core.database.PlaylistEntity
 import app.universalmedia.core.database.PlaylistItemEntity
@@ -51,10 +52,10 @@ class LibraryViewModel(
     private val app: Application,
     private val dao: MediaItemDao,
     private val playlistDao: PlaylistDao,
-    private val converter: app.universalmedia.media.download.Mp4Converter? = null,
+    private val converter: Mp4Converter? = null,
 ) : ViewModel() {
 
-    fun canConvert(item: MediaItemEntity): Boolean = converter != null && app.universalmedia.media.download.Mp4Converter.needsConversion(item)
+    fun canConvert(item: MediaItemEntity): Boolean = converter != null && Mp4Converter.needsConversion(item)
 
     /** .ts → .mp4, so TVs (Roku) can pause and skip. The library entry is updated in place. */
     fun convertToMp4(item: MediaItemEntity) {
@@ -521,7 +522,7 @@ class LibraryViewModel(
             app: Application,
             dao: MediaItemDao,
             playlistDao: PlaylistDao,
-            converter: app.universalmedia.media.download.Mp4Converter? = null,
+            converter: Mp4Converter? = null,
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer { LibraryViewModel(app, dao, playlistDao, converter) }
         }
