@@ -20,6 +20,7 @@ import app.universalmedia.core.database.PlaylistItemEntity
 import app.universalmedia.core.database.PlaylistSummary
 import kotlinx.coroutines.flow.Flow
 import app.universalmedia.media.download.Thumbnails
+import app.universalmedia.media.download.TsDuration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -197,7 +198,7 @@ class LibraryViewModel(
         val resolver = app.contentResolver
         val size = resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: return null
         if (size <= 0) return null
-        val window = app.universalmedia.media.download.TsDuration.WINDOW
+        val window = TsDuration.WINDOW
         val head = resolver.openInputStream(uri)?.use { it.readNBytesCompat(window) } ?: return null
         val tail = resolver.openFileDescriptor(uri, "r")?.use { pfd ->
             java.io.FileInputStream(pfd.fileDescriptor).use { input ->
@@ -206,7 +207,7 @@ class LibraryViewModel(
                 input.readNBytesCompat(window)
             }
         } ?: return null
-        return app.universalmedia.media.download.TsDuration.fromEnds(head, tail)
+        return TsDuration.fromEnds(head, tail)
     }
 
     private fun java.io.InputStream.readNBytesCompat(n: Int): ByteArray {
