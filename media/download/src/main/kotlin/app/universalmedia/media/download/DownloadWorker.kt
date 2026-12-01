@@ -270,11 +270,15 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         ensureChannel()
         val percent = if (total != null && total > 0) (done * 100 / total).toInt().coerceIn(0, 100) else -1
         val body = text ?: if (total != null && total > 0) "${formatBytes(done)} of ${formatBytes(total)}" else formatBytes(done)
+        // Discreet: Android requires a notification while working in the background, but it never names
+        // the video or says it's a download, and it's hidden on the lock screen.
         val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle(title)
-            .setContentText(body)
+            .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+            .setContentTitle("Working…")
+            .setContentText(if (percent >= 0) "$percent%" else null)
             .setProgress(100, percent.coerceAtLeast(0), percent < 0)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -291,6 +295,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     @SuppressLint("MissingPermission") // Guarded by areNotificationsEnabled + SecurityException.
     private fun notifyFinished(jobId: String, title: String, text: String, tap: PendingIntent? = null) {
+        // Private by design: finished (and failed) downloads aren't announced. The app shows them in Downloads.
+        if (PRIVATE_NOTIFICATIONS) return
         val manager = NotificationManagerCompat.from(applicationContext)
         if (!manager.areNotificationsEnabled()) return
         ensureChannel()
@@ -316,10 +322,14 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     private fun ensureChannel() {
         if (Build.VERSION.SDK_INT < 26) return
         val manager = applicationContext.getSystemService(NotificationManager::class.java) ?: return
+        // The old "Downloads" channel named what was happening; remove it.
+        if (manager.getNotificationChannel("downloads") != null) manager.deleteNotificationChannel("downloads")
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Downloads", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Download progress and results"
+                NotificationChannel(CHANNEL_ID, "Background work", NotificationManager.IMPORTANCE_MIN).apply {
+                    description = "Shown only while the app is working in the background"
+                    lockscreenVisibility = android.app.Notification.VISIBILITY_SECRET
+                    setShowBadge(false)
                 },
             )
         }
@@ -329,7 +339,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
     companion object {
         const val KEY_ID = "download_id"
-        private const val CHANNEL_ID = "downloads"
+        private const val CHANNEL_ID = "work"
+        private const val PRIVATE_NOTIFICATIONS = true
         private const val MAX_ATTEMPTS = 5
 
         private fun notificationId(key: String) = 10_000 + (key.hashCode() and 0x0FFFFFFF)

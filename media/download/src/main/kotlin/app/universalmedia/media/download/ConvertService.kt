@@ -121,12 +121,14 @@ class ConvertService : Service() {
     private fun startInForeground() {
         val manager = getSystemService(NotificationManager::class.java)
         if (manager?.getNotificationChannel(CHANNEL) == null) {
-            manager?.createNotificationChannel(NotificationChannel(CHANNEL, "Converting to MP4", NotificationManager.IMPORTANCE_LOW))
+            manager?.createNotificationChannel(NotificationChannel(CHANNEL, "Background work", NotificationManager.IMPORTANCE_MIN))
         }
         val notification = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Converting to MP4…")
+            .setContentTitle("Working…")
             .setOngoing(true)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
             .setSilent(true)
             .build()
         if (Build.VERSION.SDK_INT >= 29) {
@@ -145,7 +147,7 @@ class ConvertService : Service() {
         const val RESULT_PROGRESS = 1
         const val RESULT_DONE = 2
         const val RESULT_ERROR = 3
-        private const val CHANNEL = "convert"
+        private const val CHANNEL = "work"
         private const val NOTIFICATION_ID = 7341
 
         fun start(context: Context, input: Uri, output: String, reply: ResultReceiver) {

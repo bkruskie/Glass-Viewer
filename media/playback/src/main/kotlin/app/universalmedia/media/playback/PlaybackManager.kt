@@ -199,7 +199,12 @@ class PlaybackManager(
                 },
             )
             .build()
-        val source = DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)).createMediaSource(item)
+        // High-bitrate (4K) .ts files need a wider search to find their length; without it they
+        // play but can't be seeked. Constant-bitrate seeking covers files with no index at all.
+        val extractors = androidx.media3.extractor.DefaultExtractorsFactory()
+            .setTsExtractorTimestampSearchBytes(188 * 20_000)
+            .setConstantBitrateSeekingEnabled(true)
+        val source = DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http), extractors).createMediaSource(item)
         _speed.value = 1f
         player.apply {
             setPlaybackSpeed(1f)
