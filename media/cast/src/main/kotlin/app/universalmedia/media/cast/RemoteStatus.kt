@@ -6,3 +6,6 @@ data class RemoteStatus(
     val playing: Boolean = false,
     val ended: Boolean = false,
 )
+
+/** The Roku has no "Play on Roku" player for apps to send video to (newer Roku OS / Roku TVs). */
+internal class RokuNoPlayerException : Exception("No Play on Roku player")

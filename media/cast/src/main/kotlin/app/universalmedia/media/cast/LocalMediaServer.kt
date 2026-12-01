@@ -63,6 +63,22 @@ class LocalMediaServer(private val context: Context) {
         _baseUrl.value = null
     }
 
+    /** A reply from an extra route (the library share's UPnP pages). */
+    class Reply(val code: Int, val type: String, val body: ByteArray, val headers: Map<String, String> = emptyMap())
+
+    /** Extra routes under /dlna/ (method, path, headers, body) → reply; set by [LibraryShare]. */
+    @Volatile var dlnaRoutes: ((String, String, Map<String, String>, ByteArray) -> Reply?)? = null
+
+    /** Like [publish] but the same [key] always gets the same address, so TVs can list and come back to it. */
+    fun publishStable(key: String, uri: Uri, mimeType: String, title: String): String? {
+        val base = start() ?: return null
+        val id = "s" + key.hashCode().toUInt().toString(16) + key.length.toString(16)
+        items[id] = Item(uri, mimeType)
+        val ext = mimeType.substringAfter('/').substringBefore(';').let { if (it == "mp2t") "ts" else if (it == "mpeg") "mp3" else it }
+        val name = URLEncoder.encode(title.take(60).ifBlank { "media" }, "UTF-8").replace("+", "%20")
+        return "$base/m/$id/$name.$ext"
+    }
+
     /** Makes [uri] reachable by devices on the network and returns its URL. */
     fun publish(uri: Uri, mimeType: String, title: String): String? {
         val base = start() ?: return null
@@ -141,6 +157,21 @@ class LocalMediaServer(private val context: Context) {
                             "Content-Length" to "0",
                         ),
                     )
+                    path.startsWith("/dlna/") -> {
+                        val length = headers["content-length"]?.toIntOrNull()?.coerceIn(0, 65_536) ?: 0
+                        val body = ByteArray(length).also { var r = 0; while (r < length) { val n = input.read(it, r, length - r); if (n < 0) break; r += n } }
+                        val reply = dlnaRoutes?.invoke(method, path, headers, body)
+                        if (reply == null) {
+                            respond(out, 404, "text/plain", "Not found".toByteArray())
+                        } else {
+                            writeHead(
+                                out, reply.code, if (reply.code == 200) "OK" else "Error",
+                                mapOf("Content-Type" to reply.type, "Content-Length" to reply.body.size.toString()) + reply.headers,
+                            )
+                            if (method != "HEAD") out.write(reply.body)
+                            out.flush()
+                        }
+                    }
                     path.startsWith("/m/") -> serveMedia(path, method, headers, out)
                     path.startsWith("/h/") -> playlists[path.removePrefix("/h/").substringBefore('/')]
                         ?.let { respond(out, 200, "application/vnd.apple.mpegurl", it.toByteArray()) }

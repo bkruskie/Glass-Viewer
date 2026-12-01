@@ -373,6 +373,7 @@ fun UniversalMediaRoot(
                         cast = container.cast,
                         mirrorDiscovery = container.mirrorDiscovery,
                         transfer = container.transfer,
+                        libraryShare = container.libraryShare,
                         mediaItemDao = container.database.mediaItemDao(),
                         nowPlaying = playingNow?.let { CastItem(it.title, it.uri, it.mimeType) },
                         pendingItem = pendingCast,

@@ -88,7 +88,31 @@ class AppContainer(private val application: Application) {
     }
 
     /** TV casting (Google Cast, DLNA, TV browser); create and use on the main thread. */
-    val cast: CastManager by lazy { CastManager(application, httpClient, appScope) }
+    val cast: CastManager by lazy {
+        CastManager(application, httpClient, appScope).also { it.libraryShare = { libraryShare } }
+    }
+
+    /** "Share library with TVs": the phone as a DLNA media server for TV media apps (Roku Media Player etc.). */
+    val libraryShare: app.universalmedia.media.cast.LibraryShare by lazy {
+        val dao = database.mediaItemDao()
+        app.universalmedia.media.cast.LibraryShare(
+            context = application,
+            server = cast.mediaServer,
+            scope = appScope,
+            library = {
+                dao.observeAll().first().map { item ->
+                    app.universalmedia.media.cast.LibraryEntry(
+                        id = item.id.toString(),
+                        title = item.title,
+                        uri = item.uri,
+                        mimeType = item.mimeType ?: "video/mp4",
+                        sizeBytes = item.sizeBytes,
+                        durationMs = item.durationMs,
+                    )
+                }
+            },
+        )
+    }
 
     /** Wi-Fi transfer: other devices open a web address to swap files with the library. */
     val transfer: app.universalmedia.media.transfer.TransferServer by lazy {
@@ -157,5 +181,7 @@ class UniversalMediaApp : Application(), DownloadEnvironmentProvider, PlaybackHo
         CrashReporter.install(this)
         container = AppContainer(this)
         container.appScope.launch { runCatching { container.downloads.restoreQueue() } }
+        // Library sharing stays on across restarts if the user turned it on.
+        container.appScope.launch { runCatching { container.libraryShare.restore() } }
     }
 }

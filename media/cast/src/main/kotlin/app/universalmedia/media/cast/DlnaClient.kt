@@ -133,6 +133,7 @@ internal class DlnaClient(private val context: Context, private val http: OkHttp
             if (code !in 200..299) continue
             if (rokuStartedPlaying(host)) return@withContext
         }
+        if (codes.isNotEmpty() && codes.all { it == 404 }) throw RokuNoPlayerException()
         throw CastException(
             "This Roku didn't start the video (answers: ${codes.joinToString()}). " +
                 "Some Roku models don't let apps send video. Use Screen mirroring (Smart View) to this Roku instead.",
@@ -158,6 +159,11 @@ internal class DlnaClient(private val context: Context, private val http: OkHttp
     private fun rokuPostCode(url: String): Int {
         val request = Request.Builder().url(url).post(ByteArray(0).toRequestBody(null)).build()
         return http.newCall(request).execute().use { it.code }
+    }
+
+    /** Opens a Roku app (2213 = Roku Media Player). Returns the HTTP answer (404 = not installed). */
+    suspend fun rokuLaunch(host: String, appId: String): Int = withContext(Dispatchers.IO) {
+        runCatching { rokuPostCode("http://$host:8060/launch/$appId") }.getOrDefault(-1)
     }
 
     suspend fun rokuKey(host: String, key: String) = withContext(Dispatchers.IO) { rokuPost("http://$host:8060/keypress/$key") }

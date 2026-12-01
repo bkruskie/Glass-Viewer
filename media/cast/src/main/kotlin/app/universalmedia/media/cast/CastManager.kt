@@ -43,6 +43,9 @@ class CastManager(context: Context, http: OkHttpClient, private val scope: Corou
 
     private val appContext = context.applicationContext
     private val server = LocalMediaServer(appContext)
+
+    /** The phone's small web server, shared with [LibraryShare]. */
+    val mediaServer: LocalMediaServer get() = server
     private val dlna = DlnaClient(appContext, http)
     private val google = GoogleCastClient(appContext)
 
@@ -148,7 +151,11 @@ class CastManager(context: Context, http: OkHttpClient, private val scope: Corou
                     CastKind.ROKU -> {
                         // Roku plays MPEG-TS only inside HLS, so wrap saved .ts files in a playlist.
                         val (playUrl, playMime) = tsAsHls(item, url, mime)
-                        dlna.rokuPlay(rokuHost(device), playUrl, playMime, item.title)
+                        try {
+                            dlna.rokuPlay(rokuHost(device), playUrl, playMime, item.title)
+                        } catch (e: RokuNoPlayerException) {
+                            throw CastException(rokuFallback(device))
+                        }
                     }
                     CastKind.TV_BROWSER -> server.webReceiver.load(url, item.title)
                 }
@@ -249,6 +256,29 @@ class CastManager(context: Context, http: OkHttpClient, private val scope: Corou
                 if (status != null) _active.update { it?.copy(status = status) }
                 delay(1_000)
             }
+        }
+    }
+
+    /** Set by the app: the "Share library with TVs" server, used when a Roku can't take pushed video. */
+    var libraryShare: (() -> LibraryShare)? = null
+
+    /**
+     * This Roku has no player that apps can send video to. Share the library instead and
+     * open Roku Media Player, where the phone shows up as a media server.
+     */
+    private suspend fun rokuFallback(device: CastDevice): String {
+        val share = libraryShare?.invoke()
+        val shared = share?.start() == true
+        val launched = dlna.rokuLaunch(rokuHost(device), "2213")
+        val name = share?.name ?: "Universal Media"
+        return when {
+            !shared -> "This Roku can't take videos sent from apps. Use Smart View to mirror the screen instead."
+            launched in 200..299 ->
+                "This Roku can't take videos sent from apps, so your library is now shared on the Wi-Fi. " +
+                    "Roku Media Player is opening on the TV: choose “$name”, then Videos."
+            else ->
+                "This Roku can't take videos sent from apps, so your library is now shared on the Wi-Fi. " +
+                    "On the TV, install the free Roku Media Player app from the Roku Channel Store, open it and choose “$name”, then Videos."
         }
     }
 

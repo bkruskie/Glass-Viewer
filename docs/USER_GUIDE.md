@@ -58,18 +58,20 @@ Your phone and TV must be on the same Wi-Fi.
 |---|---|
 | Chromecast, Google TV, TVs with "Chromecast built-in" | Listed under **Play on a TV**. Tap it and pick a video. |
 | Smart TVs with media sharing (DLNA): many Samsung, LG, Sony, Panasonic, Philips | Listed under **Play on a TV**. If it shows under **Other TVs on your Wi-Fi** instead, turn on media sharing in the TV's settings; tap the TV in the app to see where. |
-| Roku | Listed under **Play on a TV** (experimental). If refused, on the Roku set Settings › System › Advanced system settings › Control by mobile apps › Network access to *Default* or *Permissive*. |
+| Roku | Many Roku TVs can't take video sent from apps. Turn on **Share library with TVs** (Connect › More ways), then on the Roku open the free **Roku Media Player** app and choose *Universal Media* › Videos. Trying to play on a Roku that can't take video does this for you. For the whole screen, use Smart View (Roku: Settings › System › Screen mirroring › Prompt or Always allow). |
 | Any TV with a web browser | Open the address shown under **Play on a TV** in the TV's browser. |
 | Android TV / Fire TV | Install the receiver app for screen mirroring (below). |
 | Apple TV / AirPlay-only TVs | Not supported for sending video; use Smart View or HDMI. |
 
 While something plays on the TV, Connect shows a remote: play/pause, seek, ±10 s, volume, stop. The phone stays free for other things.
 
+**Share library with TVs** (Connect › More ways): the phone shows up as a media library on your Wi-Fi. Any TV media app that browses DLNA libraries can play from it: Roku Media Player, Samsung and LG media players, VLC, Xbox, PlayStation. Read-only, local network only, off until you turn it on.
+
 ## Connect: mirror your whole screen
 
 - **Receiver app** on Android TV / Google TV / Fire TV: appears automatically; tap it. With receiver 1.1+ and a phone on Android 10+, **sound plays on the TV** too (the app asks for audio permission once; it captures what apps play, never the microphone). Calls and some streaming apps don't allow their sound to be captured.
 - **Any browser:** choose the browser option and open the address shown (it ends in a short code) on the TV or computer.
-- **Smart View / Screen cast:** the phone's own mirroring (Samsung, Pixel and others), opened from the app. Works with most Samsung and Miracast TVs.
+- **Smart View / Screen cast:** your phone's own built-in mirroring (Samsung, Pixel and others); the app just opens it for you, and you pick the TV there. Works with most Samsung and Miracast TVs.
 - **HDMI:** a USB-C to HDMI adapter works on phones that support video output.
 
 ## Connect: Wi-Fi transfer
