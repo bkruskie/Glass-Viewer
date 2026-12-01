@@ -86,6 +86,9 @@ Only someone with that address can connect. Sharing stops when you tap Stop or a
 
 ## Privacy
 
+- **Private downloads (on by default):** new downloads, conversions and files received over Wi-Fi are kept inside the app, not in Gallery, file managers or other apps. Settings › Privacy › *Move saved videos into the app* hides ones saved before. Private files are deleted if you uninstall the app: copy out anything you want to keep first (Library › ⋮ › Copy to phone folder).
+- **App icon and name:** Settings › Privacy: show the app as Calculator, Notes, Weather or Clock, or make it invisible (see-through icon, no name). Recent apps shows the same name and hides the screen preview (Android 13+). *Home-screen shortcut with your own picture* adds a shortcut with any photo and name, or no name.
+
 - No accounts, ads, analytics or cloud. Nothing leaves the phone except pages you open and devices on your own Wi-Fi.
 - The phone's small servers (casting, transfer, browser mirroring) use random ports and secret addresses, and stop when you stop.
 - Settings › Clear browsing data removes cookies, site data, cache and history.

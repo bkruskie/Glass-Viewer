@@ -60,6 +60,7 @@ fun SettingsScreen(
     versionName: String,
     onBack: () -> Unit,
     onClearBrowsingData: () -> Unit,
+    privacy: PrivacyActions? = null,
 ) {
     val settings by remember(repository) { repository.settings }.collectAsStateWithLifecycle(AppSettings())
     val scope = rememberCoroutineScope()
@@ -105,6 +106,17 @@ fun SettingsScreen(
                 .navigationBarsPadding()
                 .padding(bottom = 32.dp),
         ) {
+            if (privacy != null) {
+                SectionHeader("Privacy")
+                PrivacySection(
+                    privateStorage = settings.privateStorage,
+                    onPrivateStorage = { v -> update { it.copy(privateStorage = v) } },
+                    actions = privacy,
+                    switchRow = { t, sub, on, change -> SwitchRow(t, sub, on, onChange = change) },
+                    clickRow = { t, sub, click -> ClickRow(t, sub, click) },
+                )
+            }
+
             SectionHeader("Media detection")
             SwitchRow(
                 "Detect media automatically",
@@ -140,7 +152,8 @@ fun SettingsScreen(
             SectionHeader("Downloads")
             ClickRow(
                 "Save location",
-                settings.downloadTreeUri?.let(::folderLabel) ?: DEFAULT_FOLDER_LABEL,
+                settings.downloadTreeUri?.let(::folderLabel)
+                    ?: if (settings.privateStorage) "Private, inside the app (hidden from Gallery)" else DEFAULT_FOLDER_LABEL,
             ) { folderPicker.launch(null) }
             settings.downloadTreeUri?.let { current ->
                 ClickRow("Use default location", DEFAULT_FOLDER_LABEL) {

@@ -130,6 +130,7 @@ class AppContainer(private val application: Application) {
                     app.universalmedia.media.transfer.SharedFile(item.id.toString(), name, item.uri, item.mimeType, item.sizeBytes)
                 }
             },
+            privateStorage = { settings.settings.first().privateStorage },
             onReceived = { file ->
                 if (file.mimeType.startsWith("video") || file.mimeType.startsWith("audio")) {
                     dao.insertAll(

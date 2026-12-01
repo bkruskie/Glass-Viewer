@@ -4,6 +4,7 @@ import android.app.PictureInPictureParams
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.util.Rational
 import androidx.activity.ComponentActivity
@@ -54,6 +55,15 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // In Recent apps, show the disguised name, and hide the screen preview while disguised.
+        val disguise = app.universalmedia.privacy.AppDisguise.current(this)
+        @Suppress("DEPRECATION")
+        setTaskDescription(android.app.ActivityManager.TaskDescription(app.universalmedia.privacy.AppDisguise.label(this)))
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(disguise == "Default")
     }
 
     override fun onNewIntent(intent: Intent) {

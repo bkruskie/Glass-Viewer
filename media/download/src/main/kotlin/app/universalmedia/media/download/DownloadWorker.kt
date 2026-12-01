@@ -202,7 +202,9 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val fileName = job.fileName.substringBeforeLast('.') + "." + extension
         val size = finished.length()
         val storage = DownloadStorage(ctx)
-        val uri = storage.publish(finished, fileName, mime, isAudio, env.settings.settings.first().downloadTreeUri)
+        val prefs = env.settings.settings.first()
+        // Private (default): inside the app, hidden from Gallery. A folder the user picked still wins.
+        val uri = storage.publish(finished, fileName, mime, isAudio, prefs.downloadTreeUri, private = prefs.privateStorage && prefs.downloadTreeUri == null)
         finished.delete()
 
         val now = now()

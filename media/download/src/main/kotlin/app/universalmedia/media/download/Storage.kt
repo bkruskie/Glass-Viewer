@@ -21,8 +21,9 @@ internal class DownloadStorage(private val context: Context) {
      * Framework) or, by default, to Movies/Universal Media (Music/… for audio).
      * Returns a content:// URI other apps can open.
      */
-    suspend fun publish(source: File, fileName: String, mime: String, isAudio: Boolean, treeUri: String?): Uri =
+    suspend fun publish(source: File, fileName: String, mime: String, isAudio: Boolean, treeUri: String?, private: Boolean = false): Uri =
         withContext(Dispatchers.IO) {
+            if (private) return@withContext PrivateLibrary.store(context, source, fileName, isAudio, move = false)
             if (treeUri != null) {
                 runCatching { publishToTree(source, fileName, mime, Uri.parse(treeUri)) }.getOrNull()?.let { return@withContext it }
                 // Folder gone or permission revoked: fall back to the default location.

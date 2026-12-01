@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="disguise_calculator_bg">#FF546E7A</color>
+    <color name="disguise_notes_bg">#FFFFEE58</color>
+    <color name="disguise_weather_bg">#FF42A5F5</color>
+    <color name="disguise_clock_bg">#FF26A69A</color>
+    <color name="disguise_blank_bg">#00000000</color>
+    <string name="disguise_calculator">Calculator</string>
+    <string name="disguise_notes">Notes</string>
+    <string name="disguise_weather">Weather</string>
+    <string name="disguise_clock">Clock</string>
+    <!-- A blank Braille cell: shows as an empty name on the home screen. -->
+    <string name="disguise_blank">&#x2800;</string>
+</resources>

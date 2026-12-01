@@ -168,9 +168,10 @@ class Mp4Converter(private val env: DownloadEnvironment) {
                 out
             }
             verify(Uri.parse(item.uri), final)
+            // The MP4 goes where the original was: private stays private.
             val target = DownloadStorage(context).publish(
                 out, FileNames.build(item.title, null, "mp4"), "video/mp4", isAudio = false,
-                treeUri = null,
+                treeUri = null, private = PrivateLibrary.isPrivate(context, Uri.parse(item.uri)),
             )
             env.mediaItemDao.replaceFile(item.id, target.toString(), "video/mp4", out.length())
             // The .ts is no longer needed; files the app saved can be removed directly.

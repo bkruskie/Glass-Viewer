@@ -33,6 +33,7 @@ class SettingsRepository(context: Context) {
         val blockThirdPartyCookies = booleanPreferencesKey("block_third_party_cookies")
         val wifiOnlyDownloads = booleanPreferencesKey("wifi_only_downloads")
         val rotateWithPhone = booleanPreferencesKey("rotate_with_phone")
+        val privateStorage = booleanPreferencesKey("private_storage")
         val maxConcurrentDownloads = intPreferencesKey("max_concurrent_downloads")
         val pureBlackTheme = booleanPreferencesKey("pure_black_theme")
         val downloadTreeUri = stringPreferencesKey("download_tree_uri")
@@ -62,6 +63,7 @@ class SettingsRepository(context: Context) {
             blockThirdPartyCookies = this[Keys.blockThirdPartyCookies] ?: d.blockThirdPartyCookies,
             wifiOnlyDownloads = this[Keys.wifiOnlyDownloads] ?: d.wifiOnlyDownloads,
             rotateWithPhone = this[Keys.rotateWithPhone] ?: d.rotateWithPhone,
+            privateStorage = this[Keys.privateStorage] ?: d.privateStorage,
             maxConcurrentDownloads = (this[Keys.maxConcurrentDownloads] ?: d.maxConcurrentDownloads).coerceIn(1, 6),
             pureBlackTheme = this[Keys.pureBlackTheme] ?: d.pureBlackTheme,
             downloadTreeUri = this[Keys.downloadTreeUri]?.ifBlank { null },
@@ -76,6 +78,7 @@ class SettingsRepository(context: Context) {
         this[Keys.blockThirdPartyCookies] = s.blockThirdPartyCookies
         this[Keys.wifiOnlyDownloads] = s.wifiOnlyDownloads
         this[Keys.rotateWithPhone] = s.rotateWithPhone
+        this[Keys.privateStorage] = s.privateStorage
         this[Keys.maxConcurrentDownloads] = s.maxConcurrentDownloads.coerceIn(1, 6)
         this[Keys.pureBlackTheme] = s.pureBlackTheme
         val tree = s.downloadTreeUri

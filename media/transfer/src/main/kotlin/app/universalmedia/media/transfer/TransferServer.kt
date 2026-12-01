@@ -56,6 +56,8 @@ class TransferServer(
     private val scope: CoroutineScope,
     private val files: suspend () -> List<SharedFile>,
     private val onReceived: suspend (ReceivedFile) -> Unit,
+    /** True to keep received files inside the app (hidden from Gallery). */
+    private val privateStorage: suspend () -> Boolean = { false },
 ) {
     private val context = context.applicationContext
     private val pool = Executors.newCachedThreadPool()
@@ -242,6 +244,22 @@ class TransferServer(
 
     /** Videos go to Movies, music to Music, anything else to Download, each in a "Universal Media" folder. */
     private fun createTarget(name: String, mime: String): Target {
+        if (runBlocking { privateStorage() }) {
+            val sub = when {
+                mime.startsWith("video") -> "library/Videos"
+                mime.startsWith("audio") -> "library/Music"
+                else -> "library/Files"
+            }
+            val dir = File(context.filesDir, sub).apply { mkdirs() }
+            var dest = File(dir, name)
+            var n = 1
+            while (dest.exists()) {
+                dest = File(dir, name.substringBeforeLast('.') + " ($n)" + name.substring(name.substringBeforeLast('.').length))
+                n++
+            }
+            dest.createNewFile()
+            return Target(FileProvider.getUriForFile(context, context.packageName + ".files", dest), dest)
+        }
         val dirType = when {
             mime.startsWith("video") -> Environment.DIRECTORY_MOVIES
             mime.startsWith("audio") -> Environment.DIRECTORY_MUSIC

@@ -13,6 +13,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.universalmedia.core.database.MediaItemDao
 import app.universalmedia.core.database.MediaItemEntity
 import app.universalmedia.media.download.Mp4Converter
+import app.universalmedia.media.download.PrivateLibrary
 import app.universalmedia.core.database.PlaylistDao
 import app.universalmedia.core.database.PlaylistEntity
 import app.universalmedia.core.database.PlaylistItemEntity
@@ -252,7 +253,10 @@ class LibraryViewModel(
             app.contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)
                 ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
         }.getOrNull()
-        rows += "Location" to (where?.trimEnd('/')?.replace("/", " › ") ?: uri.authority ?: uri.toString())
+        rows += "Location" to when {
+            PrivateLibrary.isPrivate(app, uri) -> "Private, inside Universal Media (not in Gallery)"
+            else -> where?.trimEnd('/')?.replace("/", " › ") ?: uri.authority ?: uri.toString()
+        }
         rows
     }
 

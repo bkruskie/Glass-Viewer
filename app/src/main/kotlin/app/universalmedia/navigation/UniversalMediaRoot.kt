@@ -70,6 +70,7 @@ import app.universalmedia.media.cast.CastItem
 import app.universalmedia.core.model.DetectedMedia
 import app.universalmedia.core.model.MediaVariant
 import app.universalmedia.media.download.MediaDownloadManager
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
@@ -403,6 +404,23 @@ fun UniversalMediaRoot(
                 }
                 composable(SETTINGS_ROUTE) {
                     SettingsScreen(
+                        privacy = remember(container) {
+                            app.universalmedia.feature.settings.PrivacyActions(
+                                options = app.universalmedia.privacy.AppDisguise.options,
+                                current = { app.universalmedia.privacy.AppDisguise.current(context) },
+                                setDisguise = { app.universalmedia.privacy.AppDisguise.apply(context, it) },
+                                pinShortcut = { uri, name -> app.universalmedia.privacy.AppDisguise.pinShortcut(context, uri, name) },
+                                movePrivate = {
+                                    val items = container.database.mediaItemDao().observeAll().first()
+                                    val r = app.universalmedia.media.download.PrivateLibrary.moveIn(container.downloadEnvironment, items)
+                                    when {
+                                        r.moved == 0 && r.skipped == 0 -> "Everything is already private."
+                                        r.skipped == 0 -> "Moved ${r.moved} into the app. They no longer show in Gallery."
+                                        else -> "Moved ${r.moved}. ${r.skipped} added from elsewhere stayed where they are."
+                                    }
+                                },
+                            )
+                        },
                         repository = container.settings,
                         versionName = BuildConfig.VERSION_NAME,
                         onBack = { navController.popBackStack() },
