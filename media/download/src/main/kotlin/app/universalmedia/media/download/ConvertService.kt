@@ -33,6 +33,19 @@ import androidx.media3.transformer.Transformer
 class ConvertService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var transformer: Transformer? = null
+    @Volatile private var reply: ResultReceiver? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        // A Java crash in here: tell the app what it was before this process ends.
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            runCatching {
+                reply?.send(RESULT_ERROR, Bundle().apply { putString(KEY_MESSAGE, "the converter crashed (${e.javaClass.simpleName}: ${e.message ?: "no details"})") })
+            }
+            previous?.uncaughtException(thread, e)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -41,6 +54,7 @@ class ConvertService : Service() {
         val output = intent?.getStringExtra(EXTRA_OUTPUT)
         @Suppress("DEPRECATION")
         val reply = intent?.getParcelableExtra<ResultReceiver>(EXTRA_REPLY)
+        this.reply = reply
         startInForeground()
         if (input == null || output == null || reply == null) {
             stopSelf(startId)

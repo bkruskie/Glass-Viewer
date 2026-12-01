@@ -204,11 +204,28 @@ class Mp4Converter(private val env: DownloadEnvironment) {
             delay(1_000)
             if (System.currentTimeMillis() - lastHeard.get() > 20_000) {
                 runCatching { env.context.stopService(android.content.Intent(env.context, ConvertService::class.java)) }
-                throw IllegalStateException("the phone's video tools stopped on this file")
+                throw IllegalStateException(whyConverterStopped())
             }
         }
         done.await()
         onProgress(100)
+    }
+
+    /** Asks Android why the converter process ended (Android 11+), in plain words. */
+    private fun whyConverterStopped(): String {
+        if (android.os.Build.VERSION.SDK_INT < 30) return "the phone's video tools stopped on this file"
+        val am = env.context.getSystemService(android.app.ActivityManager::class.java) ?: return "the phone's video tools stopped on this file"
+        val exit = runCatching { am.getHistoricalProcessExitReasons(null, 0, 10) }.getOrNull()
+            ?.firstOrNull { it.processName.endsWith(":convert") && System.currentTimeMillis() - it.timestamp < 120_000 }
+            ?: return "the phone's video tools stopped on this file"
+        return when (exit.reason) {
+            android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "the phone's video tools crashed on this file (its format trips up this phone)"
+            android.app.ApplicationExitInfo.REASON_CRASH -> "the converter crashed" + (exit.description?.let { " ($it)" } ?: "")
+            android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "the phone ran out of memory (close other apps and try again)"
+            android.app.ApplicationExitInfo.REASON_ANR -> "the phone's video tools hung on this file"
+            android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "Android stopped it for using too much power"
+            else -> "the phone's video tools stopped on this file (reason ${exit.reason}${exit.description?.let { ", $it" } ?: ""})"
+        }
     }
 
     /** The .mp4 must have a picture, and sound if the original had sound. */
