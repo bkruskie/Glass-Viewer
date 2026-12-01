@@ -12,8 +12,8 @@ android {
         applicationId = "app.universalmedia"
         minSdk = 26
         targetSdk = 35
-        versionCode = 62
-        versionName = "0.35.0"
+        versionCode = 63
+        versionName = "0.35.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

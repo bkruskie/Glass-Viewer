@@ -117,6 +117,13 @@ interface MediaItemDao {
     @Query("SELECT * FROM media_items WHERE thumbnailPath IS NULL LIMIT :limit")
     suspend fun withoutThumbnail(limit: Int): List<MediaItemEntity>
 
+    /** 0 = looked, length unknown (so it isn't tried again). */
+    @Query("UPDATE media_items SET durationMs = :durationMs WHERE id = :id")
+    suspend fun setDuration(id: Long, durationMs: Long)
+
+    @Query("SELECT * FROM media_items WHERE durationMs IS NULL LIMIT :limit")
+    suspend fun withoutDuration(limit: Int): List<MediaItemEntity>
+
     @Query("UPDATE media_items SET isFavorite = :favorite WHERE id = :id")
     suspend fun setFavorite(id: Long, favorite: Boolean)
 
@@ -131,7 +138,8 @@ interface MediaItemDao {
     suspend fun renameFolder(oldName: String, newName: String?)
 
     /** After a file is converted (e.g. .ts → .mp4). */
-    @Query("UPDATE media_items SET uri = :uri, mimeType = :mimeType, sizeBytes = :sizeBytes WHERE id = :id")
+    // A length that couldn't be read before (0) is looked up again for the new file.
+    @Query("UPDATE media_items SET uri = :uri, mimeType = :mimeType, sizeBytes = :sizeBytes, durationMs = CASE WHEN durationMs = 0 THEN NULL ELSE durationMs END WHERE id = :id")
     suspend fun replaceFile(id: Long, uri: String, mimeType: String, sizeBytes: Long?)
 
     /** After a file is moved to another place on the phone. */

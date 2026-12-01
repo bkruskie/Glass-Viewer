@@ -178,7 +178,52 @@ class LibraryViewModel(
     }
 
     /** Creates preview images for items that don't have one yet (older items, imports). */
+    /** Fills in lengths the phone couldn't read when the file was saved (common for .ts streams). */
+    private fun fillMissingDurations() {
+        viewModelScope.launch(Dispatchers.IO) {
+            while (true) {
+                val batch = dao.withoutDuration(20)
+                if (batch.isEmpty()) break
+                for (item in batch) {
+                    val uri = Uri.parse(item.uri)
+                    val ms = readDuration(uri) ?: runCatching { tsDuration(uri) }.getOrNull()
+                    dao.setDuration(item.id, ms ?: 0L)
+                }
+            }
+        }
+    }
+
+    private fun tsDuration(uri: Uri): Long? {
+        val resolver = app.contentResolver
+        val size = resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: return null
+        if (size <= 0) return null
+        val window = app.universalmedia.media.download.TsDuration.WINDOW
+        val head = resolver.openInputStream(uri)?.use { it.readNBytesCompat(window) } ?: return null
+        val tail = resolver.openFileDescriptor(uri, "r")?.use { pfd ->
+            java.io.FileInputStream(pfd.fileDescriptor).use { input ->
+                val start = (size - window).coerceAtLeast(0)
+                input.channel.position(start)
+                input.readNBytesCompat(window)
+            }
+        } ?: return null
+        return app.universalmedia.media.download.TsDuration.fromEnds(head, tail)
+    }
+
+    private fun java.io.InputStream.readNBytesCompat(n: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream(minOf(n, 1 shl 20))
+        val buf = ByteArray(64 * 1024)
+        var left = n
+        while (left > 0) {
+            val r = read(buf, 0, minOf(buf.size, left))
+            if (r < 0) break
+            out.write(buf, 0, r)
+            left -= r
+        }
+        return out.toByteArray()
+    }
+
     private fun makeMissingThumbnails() {
+        fillMissingDurations()
         viewModelScope.launch {
             while (true) {
                 val batch = dao.withoutThumbnail(20)
