@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -91,6 +92,7 @@ internal fun BrowserSheets(
                 onDismissItem = { urls -> viewModel.dismissDetected(state.activeTabId, urls) },
                 onSave = onSave,
                 onPlay = onPlay,
+                onSearch = { query -> viewModel.searchWeb(query); onDismiss() },
             )
             BrowserSheet.BOOKMARKS -> LinkListSheet(
                 title = "Bookmarks",
@@ -179,6 +181,7 @@ private fun MediaSheet(
     onDismissItem: (Set<String>) -> Unit,
     onSave: (DetectedMedia, MediaVariant?) -> Unit,
     onPlay: (DetectedMedia, MediaVariant?) -> Unit,
+    onSearch: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -234,6 +237,7 @@ private fun MediaSheet(
                     },
                     onPlay = { variant -> onPlay(item, variant) },
                     onSave = { variant -> onSave(item, variant) },
+                    onSearch = onSearch,
                     onDismiss = { onDismissItem(MediaGrouping.urlsOf(item)) },
                 )
             }
@@ -321,6 +325,7 @@ private fun MediaCard(
     onCopy: (String) -> Unit,
     onPlay: (MediaVariant?) -> Unit,
     onSave: (MediaVariant?) -> Unit,
+    onSearch: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var selected by remember(item.id, item.variants.size) { mutableIntStateOf(0) }
@@ -428,6 +433,22 @@ private fun MediaCard(
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Play")
+                }
+            }
+            // Look the video up elsewhere on the web by its name. Useful when it can't be
+            // saved here (it may be free or official somewhere you can reach).
+            val searchQuery = item.title?.takeIf { it.isNotBlank() }
+            if (searchQuery != null) {
+                if (saveBlocker != null) {
+                    TextButton(onClick = { onSearch(searchQuery) }) {
+                        Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Search the web")
+                    }
+                } else {
+                    IconButton(onClick = { onSearch(searchQuery) }) {
+                        Icon(Icons.Rounded.Search, contentDescription = "Search the web for this", modifier = Modifier.size(18.dp))
+                    }
                 }
             }
             Spacer(Modifier.weight(1f))

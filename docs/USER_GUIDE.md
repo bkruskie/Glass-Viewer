@@ -27,7 +27,7 @@ The app looks at the requests a page makes, the stream links in its code, and wh
 
 You can also **share** a link to Universal Media from any app, or open copied links.
 
-When a video can't be saved — protected by DRM, or behind a sign-in or paywall — the media sheet says so plainly (“can only be watched on the site”, “sign in on the site first”) instead of showing nothing or saving a broken file. Tap the item to see the reason. Sign in to your own account in this browser and the video often becomes savable the normal way.
+When a video can't be saved — protected by DRM, or behind a sign-in or paywall — the media sheet says so plainly (“can only be watched on the site”, “sign in on the site first”) instead of showing nothing or saving a broken file. Tap the item to see the reason. Sign in to your own account in this browser and the video often becomes savable the normal way. Each item also has a **Search the web** action that looks the video up by name in a new tab, so you can find it where it may be free or official — handy when it can't be saved here.
 
 ## Downloads
 

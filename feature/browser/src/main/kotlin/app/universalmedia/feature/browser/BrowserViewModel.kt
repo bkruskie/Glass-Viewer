@@ -124,6 +124,12 @@ class BrowserViewModel(
         if (url.isNotEmpty()) load(session.value.activeTabId, url)
     }
 
+    /** Opens a web search for [query] in a new tab, keeping the current page. */
+    fun searchWeb(query: String) {
+        val url = AddressBarResolver.resolve(query.trim(), settings.value.searchEngine)
+        if (url.isNotEmpty()) open(url, inNewTab = true)
+    }
+
     /** Opens a URL, e.g. from a bookmark, history entry or another app. */
     fun open(url: String, inNewTab: Boolean = false) {
         if (inNewTab) {
