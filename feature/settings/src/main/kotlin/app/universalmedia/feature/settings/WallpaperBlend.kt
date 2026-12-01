@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -102,28 +103,32 @@ internal fun frost(src: Bitmap): Bitmap {
 /** Full-screen: drag the square onto the empty spot where the icon will go. */
 @Composable
 internal fun WallpaperBlendDialog(shot: Bitmap, onDone: (Bitmap) -> Unit, onDismiss: () -> Unit) {
+    // Square position/size in screenshot pixels. Default: about one home-screen icon, mid-screen.
+    var cx by remember { mutableFloatStateOf(shot.width * 0.5f) }
+    var cy by remember { mutableFloatStateOf(shot.height * 0.5f) }
+    var side by remember { mutableFloatStateOf(shot.width * 0.13f) }
+    var glass by remember { androidx.compose.runtime.mutableStateOf(true) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(Color.Black)) {
+        // Picture on top, controls in their own area below it, both clear of the system bars.
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .systemBarsPadding(),
+        ) {
             Text(
                 "Drag the square onto the empty spot where the icon will go, and size it to match the other icons.",
                 color = Color.White,
                 style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             )
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val density = LocalDensity.current
                 val boxW = constraints.maxWidth.toFloat()
                 val boxH = constraints.maxHeight.toFloat()
                 val scale = minOf(boxW / shot.width, boxH / shot.height)
-                val shownW = shot.width * scale
-                val shownH = shot.height * scale
-                val originX = (boxW - shownW) / 2
-                val originY = (boxH - shownH) / 2
-                // Square position/size in screenshot pixels. Default: about one home-screen icon.
-                var cx by remember { mutableFloatStateOf(shot.width * 0.5f) }
-                var cy by remember { mutableFloatStateOf(shot.height * 0.5f) }
-                var side by remember { mutableFloatStateOf(shot.width * 0.13f) }
-                var glass by remember { androidx.compose.runtime.mutableStateOf(true) }
+                val originX = (boxW - shot.width * scale) / 2
+                val originY = (boxH - shot.height * scale) / 2
                 Image(
                     shot.asImageBitmap(),
                     contentDescription = "Your home screen",
@@ -143,28 +148,31 @@ internal fun WallpaperBlendDialog(shot: Bitmap, onDone: (Bitmap) -> Unit, onDism
                 ) {
                     val s = side * scale
                     val topLeft = Offset(originX + cx * scale - s / 2, originY + cy * scale - s / 2)
-                    drawRoundRect(Color.White, topLeft, Size(s, s), androidx.compose.ui.geometry.CornerRadius(s * 0.28f), style = Stroke(with(density) { 2.dp.toPx() }))
+                    val corner = androidx.compose.ui.geometry.CornerRadius(s * 0.28f)
+                    // Dark then light outline, so the square shows on any wallpaper.
+                    drawRoundRect(Color.Black, topLeft, Size(s, s), corner, style = Stroke(with(density) { 4.dp.toPx() }))
+                    drawRoundRect(Color.White, topLeft, Size(s, s), corner, style = Stroke(with(density) { 2.dp.toPx() }))
                 }
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.6f)).padding(16.dp)) {
-                    Text("Size", color = Color.White, style = MaterialTheme.typography.labelMedium)
-                    Slider(
-                        value = side / shot.width,
-                        onValueChange = { side = it * shot.width },
-                        valueRange = 0.07f..0.3f,
+            }
+            Column(Modifier.fillMaxWidth().background(Color(0xFF111318)).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text("Size", color = Color.White, style = MaterialTheme.typography.labelMedium)
+                Slider(
+                    value = side / shot.width,
+                    onValueChange = { side = it * shot.width },
+                    valueRange = 0.07f..0.3f,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Switch(checked = glass, onCheckedChange = { glass = it })
+                    Text(
+                        if (glass) "  Glass effect (frosted, with a soft edge)" else "  Glass effect off (exact wallpaper)",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodySmall,
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Switch(checked = glass, onCheckedChange = { glass = it })
-                        Text(
-                            if (glass) "  Glass effect (frosted, with a soft edge)" else "  Glass effect off (exact wallpaper)",
-                            color = Color.White,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Row(Modifier.fillMaxWidth()) {
-                        TextButton(onClick = onDismiss) { Text("Cancel", color = Color.White) }
-                        Spacer(Modifier.weight(1f))
-                        Button(onClick = { onDone(wallpaperIcon(shot, cx, cy, side, glass)) }) { Text("Make the shortcut") }
-                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onDismiss) { Text("Cancel", color = Color.White) }
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = { onDone(wallpaperIcon(shot, cx, cy, side, glass)) }) { Text("Make the shortcut") }
                 }
             }
         }
