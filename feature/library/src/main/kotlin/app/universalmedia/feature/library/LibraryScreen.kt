@@ -275,6 +275,7 @@ fun LibraryScreen(
                             onFolder = { foldering = item },
                             onCopy = { exporting = item to false; treePicker.launch(null) },
                             onMove = { exporting = item to true; treePicker.launch(null) },
+                            onConvert = if (viewModel.canConvert(item)) ({ viewModel.convertToMp4(item) }) else null,
                         )
                     }
                 }
@@ -393,6 +394,7 @@ private fun MediaRow(
     onFolder: () -> Unit,
     onCopy: () -> Unit,
     onMove: () -> Unit,
+    onConvert: (() -> Unit)? = null,
 ) {
     val isAudio = item.mimeType?.startsWith("audio") == true
     var menu by remember { mutableStateOf(false) }
@@ -432,6 +434,9 @@ private fun MediaRow(
                 DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
                 DropdownMenuItem(text = { Text("Details") }, onClick = { menu = false; onDetails() })
                 DropdownMenuItem(text = { Text(if (item.folder == null) "Put in folder…" else "Change folder…") }, onClick = { menu = false; onFolder() })
+                onConvert?.let { convert ->
+                    DropdownMenuItem(text = { Text("Convert to MP4 (for TVs)") }, onClick = { menu = false; convert() })
+                }
                 DropdownMenuItem(text = { Text("Copy to phone folder…") }, onClick = { menu = false; onCopy() })
                 DropdownMenuItem(text = { Text("Move to phone folder…") }, onClick = { menu = false; onMove() })
                 DropdownMenuItem(text = { Text("Share") }, onClick = { menu = false; onShare() })

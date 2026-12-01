@@ -132,6 +132,7 @@ fun UniversalMediaRoot(
             context.applicationContext as Application,
             container.database.mediaItemDao(),
             container.database.playlistDao(),
+            container.mp4Converter,
         ),
     )
 
@@ -374,6 +375,7 @@ fun UniversalMediaRoot(
                         mirrorDiscovery = container.mirrorDiscovery,
                         transfer = container.transfer,
                         libraryShare = container.libraryShare,
+                        converter = container.mp4Converter,
                         mediaItemDao = container.database.mediaItemDao(),
                         nowPlaying = playingNow?.let { CastItem(it.title, it.uri, it.mimeType) },
                         pendingItem = pendingCast,

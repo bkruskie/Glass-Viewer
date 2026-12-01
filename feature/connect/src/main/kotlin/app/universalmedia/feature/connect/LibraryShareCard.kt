@@ -31,8 +31,16 @@ import app.universalmedia.media.cast.LibraryShare
 
 /** "Share library with TVs": lets a TV's own media app browse and play the phone's library. */
 @Composable
-internal fun LibraryShareCard(share: LibraryShare) {
+internal fun LibraryShareCard(
+    share: LibraryShare,
+    mediaItemDao: app.universalmedia.core.database.MediaItemDao,
+    converter: app.universalmedia.media.download.Mp4Converter,
+) {
     val on by share.running.collectAsStateWithLifecycle()
+    val items by remember { mediaItemDao.observeAll() }.collectAsStateWithLifecycle(emptyList())
+    val tsItems = items.filter { app.universalmedia.media.download.Mp4Converter.needsConversion(it) }
+    val progress by converter.progress.collectAsStateWithLifecycle()
+    val result by converter.lastResult.collectAsStateWithLifecycle()
     var noWifi by remember { mutableStateOf(false) }
     fun toggle(want: Boolean) {
         noWifi = false
@@ -68,5 +76,46 @@ internal fun LibraryShareCard(share: LibraryShare) {
         }
         Spacer(Modifier.width(8.dp))
         Switch(checked = on, onCheckedChange = ::toggle)
+    }
+    // Saved streams (.ts) play on Roku but can't be paused or skipped there; MP4 can.
+    val p = progress
+    if (on && (tsItems.isNotEmpty() || p != null || result != null)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp)
+                .clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .padding(16.dp),
+        ) {
+            when {
+                p != null -> {
+                    Text("Converting ${p.index} of ${p.count}: ${p.title}", style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                    androidx.compose.material3.LinearProgressIndicator(
+                        progress = { p.percent / 100f },
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    )
+                    Text(
+                        "Keep the app open. Each video is checked before the original is replaced.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
+                tsItems.isNotEmpty() -> {
+                    Text(
+                        "${tsItems.size} saved ${if (tsItems.size == 1) "video is" else "videos are"} .ts: Roku can play them but can't pause or skip. " +
+                            "Converting to MP4 keeps the same quality and fixes that.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    androidx.compose.material3.FilledTonalButton(
+                        onClick = { converter.convertAllInBackground(tsItems) },
+                        modifier = Modifier.padding(top = 8.dp),
+                    ) { Text(if (tsItems.size == 1) "Convert to MP4" else "Convert all ${tsItems.size} to MP4") }
+                }
+            }
+            result?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp)) }
+        }
     }
 }

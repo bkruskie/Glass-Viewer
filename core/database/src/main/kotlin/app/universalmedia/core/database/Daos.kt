@@ -130,6 +130,10 @@ interface MediaItemDao {
     @Query("UPDATE media_items SET folder = :newName WHERE folder = :oldName")
     suspend fun renameFolder(oldName: String, newName: String?)
 
+    /** After a file is converted (e.g. .ts → .mp4). */
+    @Query("UPDATE media_items SET uri = :uri, mimeType = :mimeType, sizeBytes = :sizeBytes WHERE id = :id")
+    suspend fun replaceFile(id: Long, uri: String, mimeType: String, sizeBytes: Long?)
+
     /** After a file is moved to another place on the phone. */
     @Query("UPDATE media_items SET uri = :uri WHERE id = :id")
     suspend fun setUri(id: Long, uri: String)

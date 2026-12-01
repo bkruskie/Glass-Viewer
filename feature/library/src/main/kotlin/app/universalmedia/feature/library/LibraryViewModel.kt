@@ -51,7 +51,25 @@ class LibraryViewModel(
     private val app: Application,
     private val dao: MediaItemDao,
     private val playlistDao: PlaylistDao,
+    private val converter: app.universalmedia.media.download.Mp4Converter? = null,
 ) : ViewModel() {
+
+    fun canConvert(item: MediaItemEntity): Boolean = converter != null && app.universalmedia.media.download.Mp4Converter.needsConversion(item)
+
+    /** .ts → .mp4, so TVs (Roku) can pause and skip. The library entry is updated in place. */
+    fun convertToMp4(item: MediaItemEntity) {
+        val c = converter ?: return
+        viewModelScope.launch {
+            val watch = launch { c.progress.collect { p -> _busy.value = p?.let { "Converting “${it.title}” to MP4… ${it.percent}%" } } }
+            val result = c.convert(item)
+            watch.cancel()
+            _busy.value = null
+            _message.value = result.fold(
+                onSuccess = { "Converted to MP4. TVs can now pause and skip it." },
+                onFailure = { "Couldn't convert: ${it.message ?: "unknown error"}. The original was kept." },
+            )
+        }
+    }
 
     val playlists: StateFlow<List<PlaylistSummary>> = playlistDao.observeSummaries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -499,8 +517,13 @@ class LibraryViewModel(
     }
 
     companion object {
-        fun factory(app: Application, dao: MediaItemDao, playlistDao: PlaylistDao): ViewModelProvider.Factory = viewModelFactory {
-            initializer { LibraryViewModel(app, dao, playlistDao) }
+        fun factory(
+            app: Application,
+            dao: MediaItemDao,
+            playlistDao: PlaylistDao,
+            converter: app.universalmedia.media.download.Mp4Converter? = null,
+        ): ViewModelProvider.Factory = viewModelFactory {
+            initializer { LibraryViewModel(app, dao, playlistDao, converter) }
         }
     }
 }

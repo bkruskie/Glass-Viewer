@@ -96,6 +96,7 @@ fun ConnectScreen(
     mirrorDiscovery: ReceiverDiscovery,
     transfer: TransferServer,
     libraryShare: app.universalmedia.media.cast.LibraryShare,
+    converter: app.universalmedia.media.download.Mp4Converter,
     mediaItemDao: MediaItemDao,
     nowPlaying: CastItem?,
     pendingItem: CastItem?,
@@ -204,7 +205,7 @@ fun ConnectScreen(
 
             SectionHeader("More ways")
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                LibraryShareCard(libraryShare)
+                LibraryShareCard(libraryShare, mediaItemDao, converter)
                 TransferCard(transfer)
                 moreWays.forEach { card ->
                     FeatureCard(card.icon, card.title, card.subtitle, onClick = { openInfo = card.key })
