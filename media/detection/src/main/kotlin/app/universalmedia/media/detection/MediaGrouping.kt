@@ -59,6 +59,7 @@ object MediaGrouping {
                 variants = variants,
                 durationMs = group.firstNotNullOfOrNull { it.durationMs },
                 title = group.firstNotNullOfOrNull { it.title?.takeIf(String::isNotBlank) } ?: best.title,
+                thumbnailUrl = group.firstNotNullOfOrNull { it.thumbnailUrl },
             )
         }
 

@@ -49,6 +49,8 @@ data class DetectedMedia(
     val protection: Protection = Protection.None,
     val availability: Availability = Availability.SUPPORTED,
     val note: String? = null,
+    /** A poster picture for the video, when the page names one (og:image, <video poster>, JSON-LD). */
+    val thumbnailUrl: String? = null,
 ) {
     val bestVariant: MediaVariant?
         get() = variants.maxWithOrNull(compareBy<MediaVariant>({ it.height ?: 0 }, { it.bitrate ?: 0 }))

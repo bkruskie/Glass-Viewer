@@ -51,6 +51,8 @@ data class BrowserTab(
     val pendingLoad: String? = null,
     /** Last page URL handed to site adapters, to avoid resolving the same page twice. */
     val resolvedPageUrl: String? = null,
+    /** The page's poster picture for its video, shown on streams found on this page. */
+    val pagePoster: String? = null,
 ) {
     val isStartPage: Boolean get() = url.isBlank() && pendingLoad == null
     val displayTitle: String get() = title.ifBlank { UrlUtils.hostOf(url) ?: "New tab" }
@@ -175,7 +177,7 @@ class BrowserViewModel(
     }
 
     fun goHome() = updateTab(session.value.activeTabId) {
-        it.copy(url = "", title = "", detected = emptyList(), isLoading = false, pendingLoad = null)
+        it.copy(url = "", title = "", detected = emptyList(), pagePoster = null, isLoading = false, pendingLoad = null)
     }
 
     fun consumePendingLoad(tabId: String) = updateTab(tabId) { it.copy(pendingLoad = null) }
@@ -274,6 +276,9 @@ class BrowserViewModel(
         viewModelScope.launch(Dispatchers.Default) {
             // What the page declares as its own video (Open Graph, JSON-LD, <video>, player setup).
             val declared = PageMetadata.read(html, pageUrl)
+            declared.posterUrl?.let { poster ->
+                updateTab(tabId) { tab -> tab.copy(pagePoster = tab.pagePoster ?: poster, detected = tab.detected.map { withPoster(it, poster) }) }
+            }
             declared.urls.forEach { resolveFound(tabId, it, null, declared) }
             // Fill in the length for media the player already loaded, when the page states it.
             if (declared.durationMs != null) {
@@ -289,7 +294,7 @@ class BrowserViewModel(
     // ---- Internals ------------------------------------------------------------
 
     private fun load(tabId: String, url: String) = updateTab(tabId) {
-        it.copy(url = url, pendingLoad = url, detected = emptyList(), isLoading = true, progress = 5, resolvedPageUrl = null)
+        it.copy(url = url, pendingLoad = url, detected = emptyList(), pagePoster = null, isLoading = true, progress = 5, resolvedPageUrl = null)
     }
 
     /** Lets a dedicated site adapter describe the page itself (title, all qualities). */
@@ -309,7 +314,8 @@ class BrowserViewModel(
     /** Adds new finds; when the same file is found twice, keeps the richer description. */
     private fun addDetected(tabId: String, media: List<DetectedMedia>) = updateTab(tabId) { tab ->
         var list = tab.detected
-        for (item in media) {
+        for (found in media) {
+            val item = withPoster(found, tab.pagePoster)
             val index = list.indexOfFirst { it.mediaUrl == item.mediaUrl || it.id == item.id }
             list = when {
                 index < 0 -> listOf(item) + list
@@ -319,6 +325,17 @@ class BrowserViewModel(
         }
         if (list === tab.detected) tab else tab.copy(detected = list.take(MAX_DETECTED_PER_TAB))
     }
+
+    /**
+     * Streams can't be previewed directly, so they show the page's poster. Whole files
+     * (often short hover previews) get a frame from the file itself instead.
+     */
+    private fun withPoster(item: DetectedMedia, poster: String?): DetectedMedia =
+        if (item.thumbnailUrl == null && poster != null && item.format.kind == app.universalmedia.core.model.MediaKind.STREAM_MANIFEST) {
+            item.copy(thumbnailUrl = poster)
+        } else {
+            item
+        }
 
     private fun recordHistory(url: String, title: String) {
         if (!UrlUtils.isHttp(url)) return

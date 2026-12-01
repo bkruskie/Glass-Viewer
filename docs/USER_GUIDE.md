@@ -12,7 +12,7 @@ Free, private, no account. Everything stays on your phone and your own Wi-Fi.
 
 1. Open **Browser** and go to any site.
 2. When a page has video or audio, a **media** button appears with the number found.
-3. Tap it to see each source grouped by quality (resolution, bitrate, estimated size, length).
+3. Tap it to see each source with a **preview picture**, grouped by quality (resolution, bitrate, estimated size, length). Tiny files (a few hundred KB) are usually hover previews, not the full video; the picture helps tell them apart.
 4. Choose **Play** to watch now or **Save** to download.
 
 The app looks at the requests a page makes, the stream links in its code, and what the page declares about its own video (the tags sites use for link previews and search engines), so the media button often lights up before you press play.

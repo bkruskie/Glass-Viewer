@@ -18,6 +18,8 @@ object PageMetadata {
         val urls: List<String>,
         val title: String?,
         val durationMs: Long?,
+        /** The page's poster picture for its video (og:image, twitter:image, <video poster>, JSON-LD thumbnailUrl). */
+        val posterUrl: String? = null,
     )
 
     private const val MAX_URLS = 16
@@ -44,6 +46,11 @@ object PageMetadata {
         val urls = LinkedHashSet<String>()
         var title: String? = null
         var duration: Long? = null
+        var poster: String? = null
+        fun setPoster(raw: String?) {
+            if (poster != null || raw.isNullOrBlank()) return
+            poster = resolve(htmlDecode(raw.trim()), pageUrl)?.takeIf { UrlUtils.isHttp(it) }
+        }
 
         fun add(raw: String?) {
             val u = raw?.let { resolve(PageSourceScanner.unescape(htmlDecode(it.trim())), pageUrl) } ?: return
@@ -56,6 +63,7 @@ object PageMetadata {
             val content = a["content"] ?: continue
             when {
                 key in videoMetaKeys -> add(content)
+                key == "og:image" || key == "og:image:secure_url" || key == "twitter:image" || key == "thumbnailurl" -> setPoster(content)
                 key == "og:title" || key == "twitter:title" -> if (title == null) title = htmlDecode(content).trim().ifEmpty { null }
                 key == "og:video:duration" || key == "video:duration" -> duration = duration ?: content.trim().toLongOrNull()?.times(1000)
                 key == "duration" -> duration = duration ?: isoDurationMs(content)
@@ -65,12 +73,14 @@ object PageMetadata {
             val a = attributes(m.value)
             add(a["src"])
             add(a["data-src"])
+            setPoster(a["poster"] ?: a["data-poster"])
         }
         for (m in jsonLd.findAll(html)) {
             val json = runCatching { MiniJson.parse(m.groupValues[1].trim()) }.getOrNull() ?: continue
-            walkJsonLd(json) { url, iso ->
+            walkJsonLd(json) { url, iso, thumb ->
                 add(url)
                 if (duration == null && iso != null) duration = isoDurationMs(iso)
+                setPoster(thumb)
             }
         }
         for (m in playerFile.findAll(PageSourceScanner.unescape(html))) add(m.groupValues[1])
@@ -78,16 +88,21 @@ object PageMetadata {
         if (title == null) {
             title = titleTag.find(html)?.groupValues?.get(1)?.let { htmlDecode(it).trim() }?.ifEmpty { null }
         }
-        return Declared(urls.take(MAX_URLS), title, duration)
+        return Declared(urls.take(MAX_URLS), title, duration, poster)
     }
 
     /** Finds contentUrl (+ duration) on VideoObject / AudioObject anywhere in JSON-LD, including @graph. */
-    private fun walkJsonLd(node: Any?, found: (String?, String?) -> Unit) {
+    private fun walkJsonLd(node: Any?, found: (String?, String?, String?) -> Unit) {
         when (node) {
             is Map<*, *> -> {
                 val type = node["@type"].let { t -> if (t is List<*>) t.joinToString(",") else t?.toString() }.orEmpty()
                 if ("VideoObject" in type || "AudioObject" in type || "MediaObject" in type) {
-                    found(node["contentUrl"] as? String, node["duration"] as? String)
+                    val thumb = when (val t = node["thumbnailUrl"]) {
+                        is String -> t
+                        is List<*> -> t.firstOrNull() as? String
+                        else -> null
+                    }
+                    found(node["contentUrl"] as? String, node["duration"] as? String, thumb)
                 }
                 node.values.forEach { walkJsonLd(it, found) }
             }

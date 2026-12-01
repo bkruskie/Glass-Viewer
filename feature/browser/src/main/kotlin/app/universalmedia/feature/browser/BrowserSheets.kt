@@ -43,6 +43,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -226,6 +228,59 @@ private fun MediaSheet(
     }
 }
 
+/** A picture of the video (a frame, or the page's poster) with the quality on top; just the quality until it loads. */
+@Composable
+private fun MediaThumb(item: DetectedMedia, badge: String) {
+    val context = LocalContext.current
+    val isAudio = MediaGrouping.isAudio(item)
+    val picture by androidx.compose.runtime.produceState(MediaPreview.cached(item), item.mediaUrl, item.thumbnailUrl) {
+        if (value == null && !isAudio) value = MediaPreview.load(context, item)
+    }
+    Box(
+        Modifier
+            .size(width = 120.dp, height = 68.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        val bitmap = picture
+        if (bitmap != null) {
+            androidx.compose.foundation.Image(
+                bitmap.asImageBitmap(),
+                contentDescription = "Preview of the video",
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Text(
+                badge,
+                style = MaterialTheme.typography.labelMedium,
+                color = androidx.compose.ui.graphics.Color.White,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(4.dp)
+                    .clip(MaterialTheme.shapes.extraSmall)
+                    .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.65f))
+                    .padding(horizontal = 5.dp, vertical = 1.dp),
+            )
+            item.durationMs?.let { ms ->
+                Text(
+                    formatDuration(ms),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = androidx.compose.ui.graphics.Color.White,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(4.dp)
+                        .clip(MaterialTheme.shapes.extraSmall)
+                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.65f))
+                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                )
+            }
+        } else {
+            Text(badge, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+    }
+}
+
 /** "1080p60", "720p", "Audio · 128 kbps", or "Original" when the source doesn't say. */
 private fun qualityLabel(v: MediaVariant): String = when {
     v.audioOnly -> "Audio" + (v.bitrate?.let { " · ${it / 1000} kbps" } ?: "")
@@ -271,21 +326,9 @@ private fun MediaCard(
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
     ) {
-        // Header: best quality badge, title, source.
+        // Header: preview picture (with the best quality on it), title, source.
         Row(verticalAlignment = Alignment.Top) {
-            Box(
-                Modifier
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.primaryContainer)
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    qualityBadge(item),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            }
+            MediaThumb(item, qualityBadge(item))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(

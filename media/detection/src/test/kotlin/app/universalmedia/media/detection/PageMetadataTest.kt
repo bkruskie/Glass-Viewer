@@ -27,6 +27,7 @@ class PageMetadataTest {
         val d = PageMetadata.read(html, page)
         assertEquals("Sunset & Waves", d.title)
         assertEquals(90_000L, d.durationMs)
+        assertEquals("https://cdn.example.com/v/42/poster.jpg", d.posterUrl)
         assertEquals(
             listOf(
                 "https://cdn.example.com/v/42/720.mp4",
