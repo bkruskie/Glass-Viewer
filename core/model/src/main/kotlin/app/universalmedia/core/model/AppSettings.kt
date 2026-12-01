@@ -16,6 +16,8 @@ data class AppSettings(
     val searchEngine: SearchEngine = SearchEngine.DUCKDUCKGO,
     val javascriptEnabled: Boolean = true,
     val blockThirdPartyCookies: Boolean = true,
+    /** Block ads, trackers and pop-ups in the in-app browser. */
+    val blockAds: Boolean = true,
     // Downloads (consumed by the download engine, Milestone 3)
     val wifiOnlyDownloads: Boolean = false,
     /** Turn the app with the phone on every screen, even when the phone's Auto rotate is off. */

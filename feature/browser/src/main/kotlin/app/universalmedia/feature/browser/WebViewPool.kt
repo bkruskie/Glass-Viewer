@@ -43,6 +43,12 @@ interface BrowserEvents {
 
     /** The site offered a file through its own Download button or link. */
     fun onDownloadRequested(tabId: String, url: String, contentDisposition: String?, mimeType: String?, contentLength: Long) {}
+
+    /** A link or button asked for a new window (target=_blank, window.open after a tap). */
+    fun onNewWindow(tabId: String, url: String) {}
+
+    /** An ad, tracker or pop-up was blocked on this tab. Background thread. */
+    fun onBlocked(tabId: String) {}
 }
 
 /**
@@ -85,7 +91,11 @@ class WebViewPool(private val context: Context) {
         fullscreen = null
     }
 
+    /** Read on WebView's network thread, so kept volatile. */
+    @Volatile private var blockAds = true
+
     fun applySettings(webView: WebView, settings: AppSettings) {
+        blockAds = settings.blockAds
         webView.settings.javaScriptEnabled = settings.javascriptEnabled
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, !settings.blockThirdPartyCookies)
     }
@@ -130,8 +140,10 @@ class WebViewPool(private val context: Context) {
             allowFileAccess = false
             allowContentAccess = false
             mediaPlaybackRequiresUserGesture = true
+            // Pages can't open windows on their own; a tap that asks for one goes through
+            // onCreateWindow below, where pop-ups are filtered and real links open as a tab.
             javaScriptCanOpenWindowsAutomatically = false
-            setSupportMultipleWindows(false)
+            setSupportMultipleWindows(true)
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
             WebSettingsCompat.setSafeBrowsingEnabled(settings, true)
@@ -168,13 +180,23 @@ class WebViewPool(private val context: Context) {
             }
 
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                // Observe only: the request continues untouched to the network.
-                request?.url?.toString()?.let { events.onResourceRequest(tabId, it, null) }
+                val url = request?.url?.toString() ?: return null
+                if (blockAds && !request.isForMainFrame && AdBlocker.isBlockedUrl(url)) {
+                    events.onBlocked(tabId)
+                    return WebResourceResponse("text/plain", "utf-8", 204, "No Content", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+                }
+                // Otherwise observe only: the request continues untouched to the network.
+                events.onResourceRequest(tabId, url, null)
                 return null
             }
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val scheme = request?.url?.scheme?.lowercase() ?: return false
+                // Redirect ads: the page tries to send the whole tab to an ad network.
+                if (blockAds && request.isForMainFrame && AdBlocker.isBlockedUrl(request.url.toString())) {
+                    events.onBlocked(tabId)
+                    return true
+                }
                 // Stay inside the browser for web content; block app-launching schemes (intent:, market:...).
                 return scheme !in setOf("http", "https", "about", "data", "blob")
             }
@@ -196,6 +218,48 @@ class WebViewPool(private val context: Context) {
 
             override fun onHideCustomView() {
                 fullscreen = null
+            }
+
+            override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: android.os.Message?): Boolean {
+                if (view == null || resultMsg == null) return false
+                // Pop-ups that weren't asked for by a tap are dropped outright.
+                if (blockAds && !isUserGesture) {
+                    events.onBlocked(tabId)
+                    return false
+                }
+                // A plain link (target=_blank) names its address right away.
+                val hit = view.hitTestResult
+                val href = hit.extra?.takeIf {
+                    hit.type == WebView.HitTestResult.SRC_ANCHOR_TYPE || hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
+                }
+                if (href != null && (href.startsWith("http://") || href.startsWith("https://"))) {
+                    if (blockAds && AdBlocker.isBlockedUrl(href)) events.onBlocked(tabId) else events.onNewWindow(tabId, href)
+                    return false
+                }
+                // window.open from script: catch where the new window goes, then decide.
+                val probe = WebView(view.context)
+                var handled = false
+                fun finish(url: String?) {
+                    if (handled) return
+                    handled = true
+                    if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+                        if (blockAds && AdBlocker.isBlockedUrl(url)) events.onBlocked(tabId) else events.onNewWindow(tabId, url)
+                    }
+                    probe.post { probe.stopLoading(); probe.destroy() }
+                }
+                probe.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(v: WebView?, r: WebResourceRequest?): Boolean {
+                        finish(r?.url?.toString())
+                        return true
+                    }
+                    override fun onPageStarted(v: WebView?, url: String?, favicon: Bitmap?) {
+                        if (url != null && url != "about:blank") finish(url)
+                    }
+                }
+                probe.postDelayed({ finish(null) }, 5_000) // never navigated (about:blank pop-up): drop it
+                (resultMsg.obj as? WebView.WebViewTransport)?.webView = probe
+                resultMsg.sendToTarget()
+                return true
             }
         }
     }

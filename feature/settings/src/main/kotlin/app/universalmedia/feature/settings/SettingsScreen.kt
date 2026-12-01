@@ -147,6 +147,11 @@ fun SettingsScreen(
                 "Stops most cross-site tracking",
                 settings.blockThirdPartyCookies,
             ) { v -> update { it.copy(blockThirdPartyCookies = v) } }
+            SwitchRow(
+                "Block ads and pop-ups",
+                "Blocks ad and tracking networks, pop-up windows and redirect ads. Videos aren't affected",
+                settings.blockAds,
+            ) { v -> update { it.copy(blockAds = v) } }
             ClickRow("Clear browsing data", "Cookies, site data, cache and history") { confirmClear = true }
 
             SectionHeader("Downloads")

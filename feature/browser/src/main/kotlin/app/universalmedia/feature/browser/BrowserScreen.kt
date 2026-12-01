@@ -145,7 +145,7 @@ fun BrowserScreen(
 
     // Keep WebViews in sync with open tabs and settings.
     LaunchedEffect(state.tabs.map { it.id }) { pool.retainOnly(state.tabs.map { it.id }.toSet()) }
-    LaunchedEffect(webView, state.settings.javascriptEnabled, state.settings.blockThirdPartyCookies) {
+    LaunchedEffect(webView, state.settings.javascriptEnabled, state.settings.blockThirdPartyCookies, state.settings.blockAds) {
         pool.applySettings(webView, state.settings)
     }
     LaunchedEffect(tab.id, tab.pendingLoad) {
@@ -200,6 +200,8 @@ fun BrowserScreen(
                 onHistory = { sheet = BrowserSheet.HISTORY },
                 onScan = { pool.scanForMedia(tab.id, viewModel) },
                 onSettings = onOpenSettings,
+                blockedCount = { viewModel.blockedOn(tab.id) },
+                adsBlockingOn = state.settings.blockAds,
             )
         }
 
@@ -455,6 +457,8 @@ private fun BrowserMenu(
     onHistory: () -> Unit,
     onScan: () -> Unit,
     onSettings: () -> Unit,
+    blockedCount: () -> Int = { 0 },
+    adsBlockingOn: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -485,6 +489,16 @@ private fun BrowserMenu(
             MenuItem("Bookmarks", Icons.Rounded.Bookmark) { open = false; onBookmarks() }
             MenuItem("History", Icons.Rounded.History) { open = false; onHistory() }
             MenuItem("Settings", Icons.Rounded.Settings) { open = false; onSettings() }
+            if (adsBlockingOn && tab.url.isNotBlank()) {
+                val n = remember(open) { blockedCount() }
+                HorizontalDivider()
+                Text(
+                    if (n == 0) "No ads blocked on this page" else if (n == 1) "1 ad or pop-up blocked on this page" else "$n ads and pop-ups blocked on this page",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
         }
     }
 }

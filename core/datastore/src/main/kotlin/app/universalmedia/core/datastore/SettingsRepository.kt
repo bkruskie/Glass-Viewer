@@ -31,6 +31,7 @@ class SettingsRepository(context: Context) {
         val searchEngine = stringPreferencesKey("search_engine")
         val javascriptEnabled = booleanPreferencesKey("javascript_enabled")
         val blockThirdPartyCookies = booleanPreferencesKey("block_third_party_cookies")
+        val blockAds = booleanPreferencesKey("block_ads")
         val wifiOnlyDownloads = booleanPreferencesKey("wifi_only_downloads")
         val rotateWithPhone = booleanPreferencesKey("rotate_with_phone")
         val privateStorage = booleanPreferencesKey("private_storage")
@@ -61,6 +62,7 @@ class SettingsRepository(context: Context) {
                 ?: d.searchEngine,
             javascriptEnabled = this[Keys.javascriptEnabled] ?: d.javascriptEnabled,
             blockThirdPartyCookies = this[Keys.blockThirdPartyCookies] ?: d.blockThirdPartyCookies,
+            blockAds = this[Keys.blockAds] ?: d.blockAds,
             wifiOnlyDownloads = this[Keys.wifiOnlyDownloads] ?: d.wifiOnlyDownloads,
             rotateWithPhone = this[Keys.rotateWithPhone] ?: d.rotateWithPhone,
             privateStorage = this[Keys.privateStorage] ?: d.privateStorage,
@@ -76,6 +78,7 @@ class SettingsRepository(context: Context) {
         this[Keys.searchEngine] = s.searchEngine.name
         this[Keys.javascriptEnabled] = s.javascriptEnabled
         this[Keys.blockThirdPartyCookies] = s.blockThirdPartyCookies
+        this[Keys.blockAds] = s.blockAds
         this[Keys.wifiOnlyDownloads] = s.wifiOnlyDownloads
         this[Keys.rotateWithPhone] = s.rotateWithPhone
         this[Keys.privateStorage] = s.privateStorage

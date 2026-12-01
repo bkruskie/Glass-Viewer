@@ -221,8 +221,23 @@ class BrowserViewModel(
 
     // ---- Events from WebView (see WebViewPool) -------------------------------
 
+    // Counted off the UI thread without touching screen state, so ad-heavy pages stay fast.
+    private val blockedCounts = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>()
+    private val blockedPage = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    fun blockedOn(tabId: String): Int = blockedCounts[tabId]?.get() ?: 0
+
+    override fun onBlocked(tabId: String) {
+        blockedCounts.getOrPut(tabId) { java.util.concurrent.atomic.AtomicInteger() }.incrementAndGet()
+    }
+
+    override fun onNewWindow(tabId: String, url: String) {
+        viewModelScope.launch { open(url, inNewTab = true) }
+    }
+
     override fun onPageStarted(tabId: String, url: String) {
         if (url == BLANK) return
+        if (blockedPage.put(tabId, url) != url) blockedCounts[tabId]?.set(0)
         updateTab(tabId) {
             // Our own load() already cleared the list; a new page from a link click clears
             // in-page finds but keeps what came from a shared link.

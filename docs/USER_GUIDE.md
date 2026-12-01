@@ -27,6 +27,8 @@ The app looks at the requests a page makes, the stream links in its code, and wh
 
 You can also **share** a link to Universal Media from any app, or open copied links.
 
+**Ads and pop-ups are blocked** (Settings › Browser › *Block ads and pop-ups*, on by default): known ad and tracking networks don't load, pages can't open pop-up windows on their own or redirect the tab to an ad, and links that open a new window open as a new tab instead. The ⋮ menu shows how many were blocked on the current page. Video players aren't affected; if a site misbehaves, turn the switch off.
+
 When a video can't be saved — protected by DRM, or behind a sign-in or paywall — the media sheet says so plainly (“can only be watched on the site”, “sign in on the site first”) instead of showing nothing or saving a broken file. Tap the item to see the reason. Sign in to your own account in this browser and the video often becomes savable the normal way. Each item also has a **Search the web** action that looks the video up by name in a new tab, so you can find it where it may be free or official — handy when it can't be saved here.
 
 ## Downloads
