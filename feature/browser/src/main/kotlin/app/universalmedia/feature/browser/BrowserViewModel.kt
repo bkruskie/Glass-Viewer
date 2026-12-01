@@ -124,6 +124,12 @@ class BrowserViewModel(
         if (url.isNotEmpty()) load(session.value.activeTabId, url)
     }
 
+    // Reading pages and stream lists can take a moment on big sites; keep it off the UI thread.
+    private suspend fun resolveOffMain(r: ResolveRequest) =
+        kotlinx.coroutines.withContext(Dispatchers.Default) { detectionEngine.resolve(r) }
+    private suspend fun resolvePageOffMain(r: ResolveRequest) =
+        kotlinx.coroutines.withContext(Dispatchers.Default) { detectionEngine.resolvePage(r) }
+
     /** Opens a web search for [query] in a new tab, keeping the current page. */
     fun searchWeb(query: String) {
         val url = AddressBarResolver.resolve(query.trim(), settings.value.searchEngine)
@@ -150,8 +156,8 @@ class BrowserViewModel(
         viewModelScope.launch {
             val request = ResolveRequest(url = url, origin = DetectionOrigin.SHARE_INTENT)
             val result = when {
-                detectionEngine.hasPageAdapter(url) -> detectionEngine.resolvePage(request)
-                detectionEngine.isCandidate(url) -> detectionEngine.resolve(request)
+                detectionEngine.hasPageAdapter(url) -> resolvePageOffMain(request)
+                detectionEngine.isCandidate(url) -> resolveOffMain(request)
                 else -> ResolveResult.NotMedia // an ordinary page: in-page detection takes over as it loads
             }
             when (result) {
@@ -268,7 +274,7 @@ class BrowserViewModel(
         val tab = session.value.tabs.firstOrNull { it.id == tabId } ?: return
         if (tab.detected.any { it.mediaUrl == url }) return
         viewModelScope.launch {
-            val result = detectionEngine.resolve(
+            val result = resolveOffMain(
                 ResolveRequest(
                     url = url,
                     origin = DetectionOrigin.IN_APP_BROWSER,
@@ -361,7 +367,7 @@ class BrowserViewModel(
         if (tab.resolvedPageUrl == url) return
         updateTab(tabId) { it.copy(resolvedPageUrl = url) }
         viewModelScope.launch {
-            val result = detectionEngine.resolvePage(
+            val result = resolvePageOffMain(
                 ResolveRequest(url = url, origin = DetectionOrigin.IN_APP_BROWSER, pageTitle = title),
             )
             if (result is ResolveResult.Found) addDetected(tabId, result.media)
