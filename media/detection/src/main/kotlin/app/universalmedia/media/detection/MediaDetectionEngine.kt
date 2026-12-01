@@ -6,6 +6,8 @@ import app.universalmedia.core.model.DetectionOrigin
 import app.universalmedia.core.model.MediaFormat
 import app.universalmedia.core.model.MediaVariant
 import app.universalmedia.core.model.Protection
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Input to the engine: something that might be, or might point to, media. */
 data class ResolveRequest(
@@ -231,18 +233,19 @@ class MediaDetectionEngine(
     val registeredAdapters: List<SiteAdapter> get() = adapters + fallback
 
     /** For URLs that already look like media (requests, element sources, shared file links). */
-    suspend fun resolve(request: ResolveRequest): ResolveResult {
+    suspend fun resolve(request: ResolveRequest): ResolveResult = withContext(Dispatchers.Default) {
         val adapter = adapters.firstOrNull { it.matches(request.url) } ?: fallback
-        return safely { adapter.resolve(request) }
+        safely { adapter.resolve(request) }
     }
 
     /**
      * For web pages (navigation, shared page links). Only dedicated site adapters
      * handle pages; returns [ResolveResult.NotMedia] when none matches.
      */
-    suspend fun resolvePage(request: ResolveRequest): ResolveResult {
-        val adapter = adapters.firstOrNull { it.matches(request.url) } ?: return ResolveResult.NotMedia
-        return safely { adapter.resolve(request) }
+    // Parsing pages and manifests can take a moment on big sites, so it never runs on the UI thread.
+    suspend fun resolvePage(request: ResolveRequest): ResolveResult = withContext(Dispatchers.Default) {
+        val adapter = adapters.firstOrNull { it.matches(request.url) } ?: return@withContext ResolveResult.NotMedia
+        safely { adapter.resolve(request) }
     }
 
     /** Synchronous pre-filter, safe to call on the WebView network thread. */

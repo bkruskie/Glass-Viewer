@@ -28,7 +28,7 @@ class RedditAdapter(
     override val id = "reddit"
     override val displayName = "Reddit"
 
-    private val vReddit = Regex("^https?://v\\.redd\\.it/([A-Za-z0-9]+)", RegexOption.IGNORE_CASE)
+    private val vReddit = Regex("^https?://v\\.redd\\.it/([A-Za-z0-9]+)/?(?:[?#].*)?$", RegexOption.IGNORE_CASE)
     private val postPath = Regex("/(?:r/[^/]+/)?comments/[A-Za-z0-9]+", RegexOption.IGNORE_CASE)
 
     override fun matches(url: String): Boolean {
@@ -58,7 +58,7 @@ class RedditAdapter(
             ?: MiniJsonAccess.obj(MiniJsonAccess.obj(post, "media"), "reddit_video")
         val dash = reddit?.let { MiniJsonAccess.str(it, "dash_url") }
             ?: reddit?.let { MiniJsonAccess.str(it, "fallback_url") }
-                ?.let { fb -> vReddit.find(fb)?.groupValues?.get(1)?.let(::dashOf) }
+                ?.let { fb -> Regex("v\\.redd\\.it/([A-Za-z0-9]+)").find(fb)?.groupValues?.get(1)?.let(::dashOf) }
             ?: return ResolveResult.NotMedia
 
         val durationMs = reddit.let { MiniJsonAccess.num(it, "duration") }?.let { (it * 1000).toLong() }

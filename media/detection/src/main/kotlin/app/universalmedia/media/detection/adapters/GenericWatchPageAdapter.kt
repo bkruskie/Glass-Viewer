@@ -40,13 +40,14 @@ class GenericWatchPageAdapter(
     // Path/subdomain shapes that overwhelmingly belong to a single video's page.
     // Kept deliberately narrow so the app doesn't fetch the HTML of every page you open.
     private val watchSegments = setOf(
-        "watch", "video", "videos", "v", "embed", "e", "player", "clip", "clips",
-        "media", "movie", "episode", "play", "view", "stream",
+        "watch", "video", "videos", "v", "embed", "player", "clip", "clips", "movie", "episode",
     )
     private val watchSubdomains = setOf("v", "media", "stream", "video", "videos", "player", "watch")
 
     override fun matches(url: String): Boolean {
         if (!UrlUtils.isHttp(url)) return false
+        // Only pages. Files, manifests and stream pieces belong to the media adapter.
+        if (MediaUrlClassifier.classify(url) != MediaUrlClassifier.Result.NotMedia) return false
         val host = UrlUtils.hostOf(url) ?: return false
         val sub = host.substringBefore('.')
         val path = url.substringAfter("://").substringAfter('/', "").substringBefore('#')
@@ -59,7 +60,7 @@ class GenericWatchPageAdapter(
 
     override suspend fun resolve(request: ResolveRequest): ResolveResult {
         val html = when (val r = fetcher.fetch(request.url, request.effectiveHeaders + ("Accept" to "text/html"))) {
-            is FetchResult.Success -> r.body
+            is FetchResult.Success -> r.body.take(MAX_HTML_CHARS) // what a page declares sits near the top
             is FetchResult.HttpError ->
                 return if (r.code == 401 || r.code == 403) {
                     ResolveResult.Unavailable(Availability.AUTH_REQUIRED, AvailabilityPolicy.explainHttpStatus(r.code))
@@ -115,5 +116,6 @@ class GenericWatchPageAdapter(
 
     private companion object {
         const val MAX_SOURCES = 8
+        const val MAX_HTML_CHARS = 1_500_000
     }
 }

@@ -68,6 +68,20 @@ class AdapterCoverageTest {
         assertTrue(a.matches("https://site.example/embed/xyz"))
         assertFalse(a.matches("https://site.example/about/team"))
         assertFalse(a.matches("https://www.example.com/"))
+        // Media requests under a /video/ path are files, not pages: the media adapter keeps them.
+        assertFalse(a.matches("https://cdn.example.com/video/123/master.m3u8"))
+        assertFalse(a.matches("https://cdn.example.com/video/123/seg-1.ts"))
+        assertFalse(a.matches("https://site.example/view/article"))
+    }
+
+    @Test
+    fun mediaRequestsStillGetQualitiesWithWatchAdapterRegistered() = runBlocking {
+        val m3u8 = "https://cdn.example.com/video/123/master.m3u8"
+        val master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720\n720.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360\n360.m3u8\n"
+        val fetcher = FakeFetcher(bodies = mapOf(m3u8 to master))
+        val engine = MediaDetectionEngine(listOf(RedditAdapter(fetcher), GenericWatchPageAdapter(fetcher)), GenericMediaAdapter(fetcher))
+        val media = found(engine.resolve(ResolveRequest(m3u8, DetectionOrigin.IN_APP_BROWSER))).first()
+        assertEquals(2, media.variants.size)
     }
 
     // ---- Reddit ----------------------------------------------------------------
@@ -111,5 +125,6 @@ class AdapterCoverageTest {
         assertTrue(a.matches("https://www.reddit.com/r/x/comments/abc/t/"))
         assertTrue(a.matches("https://v.redd.it/abc123"))
         assertFalse(a.matches("https://www.reddit.com/r/x/"))
+        assertFalse(a.matches("https://v.redd.it/abc123/DASH_720.mp4"))
     }
 }
