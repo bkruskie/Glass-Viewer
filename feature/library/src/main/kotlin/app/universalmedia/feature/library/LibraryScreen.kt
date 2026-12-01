@@ -44,6 +44,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.rounded.Swipe
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,6 +84,7 @@ fun LibraryScreen(
     onOpenSettings: () -> Unit,
     onPlay: (MediaItemEntity) -> Unit = {},
     onPlayList: (name: String, items: List<MediaItemEntity>, startIndex: Int) -> Unit = { _, _, _ -> },
+    onOpenShorts: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
@@ -198,6 +200,12 @@ fun LibraryScreen(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                FilterChip(
+                    selected = false,
+                    onClick = onOpenShorts,
+                    label = { Text("Shorts") },
+                    leadingIcon = { Icon(Icons.Rounded.Swipe, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                )
                 FilterChip(selected = showPlaylists, onClick = { showPlaylists = !showPlaylists }, label = { Text("Playlists") })
                 if (!showPlaylists) {
                     SortChip(state.sort, viewModel::setSort)

@@ -109,6 +109,7 @@ enum class TopDestination(val route: String, val label: String, val icon: ImageV
 }
 
 private const val SETTINGS_ROUTE = "settings"
+private const val SHORTS_ROUTE = "shorts"
 
 @Composable
 fun UniversalMediaRoot(
@@ -236,7 +237,7 @@ fun UniversalMediaRoot(
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
-    val showBottomBar = destination?.route != SETTINGS_ROUTE && webViewPool.fullscreen == null &&
+    val showBottomBar = destination?.route != SETTINGS_ROUTE && destination?.route != SHORTS_ROUTE && webViewPool.fullscreen == null &&
         !playerFullscreen && !inPictureInPicture
     val openSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
     // Landscape phones and wide screens: tabs move to a side rail so content keeps its height.
@@ -380,6 +381,36 @@ fun UniversalMediaRoot(
                                         startPositionMs = if (i == start) item.playbackPositionMs else 0,
                                     )
                                 },
+                                start,
+                            )
+                            navController.navigateTopLevel(TopDestination.PLAYER.route)
+                        },
+                        onOpenShorts = {
+                            playback.player.pause()
+                            navController.navigate(SHORTS_ROUTE) { launchSingleTop = true }
+                        },
+                    )
+                }
+                composable(SHORTS_ROUTE) {
+                    val settingsNow by container.settings.settings.collectAsStateWithLifecycle(app.universalmedia.core.model.AppSettings())
+                    val all by remember { container.database.mediaItemDao().observeAll() }.collectAsStateWithLifecycle(emptyList())
+                    val maxMs = settingsNow.shortsMaxSeconds * 1000L
+                    val shorts = remember(all, maxMs) {
+                        all.filter { item ->
+                            val d = item.durationMs ?: 0L
+                            item.mimeType?.startsWith("audio") != true && d in 1..maxMs
+                        }.sortedByDescending { it.addedAt }
+                    }
+                    val scope = rememberCoroutineScope()
+                    app.universalmedia.feature.player.ShortsScreen(
+                        items = shorts,
+                        maxSeconds = settingsNow.shortsMaxSeconds,
+                        onMaxSecondsChange = { s -> scope.launch { container.settings.update { it.copy(shortsMaxSeconds = s) } } },
+                        onBack = { navController.popBackStack() },
+                        onOpenInPlayer = { list, start ->
+                            playback.playQueue(
+                                "Shorts",
+                                list.map { PlayRequest(uri = it.uri, title = it.title, mimeType = it.mimeType, libraryItemId = it.id) },
                                 start,
                             )
                             navController.navigateTopLevel(TopDestination.PLAYER.route)

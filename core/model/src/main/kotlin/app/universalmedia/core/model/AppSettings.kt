@@ -25,6 +25,8 @@ data class AppSettings(
     /** Save downloads inside the app, where Gallery and other apps can't see them. */
     val privateStorage: Boolean = true,
     val maxConcurrentDownloads: Int = 3,
+    /** Library › Shorts: videos up to this long, in seconds. */
+    val shortsMaxSeconds: Int = 120,
     /** Storage Access Framework tree URI chosen by the user; null = Movies/Music "Universal Media". */
     val downloadTreeUri: String? = null,
     // Appearance

@@ -36,6 +36,7 @@ class SettingsRepository(context: Context) {
         val rotateWithPhone = booleanPreferencesKey("rotate_with_phone")
         val privateStorage = booleanPreferencesKey("private_storage")
         val maxConcurrentDownloads = intPreferencesKey("max_concurrent_downloads")
+        val shortsMaxSeconds = intPreferencesKey("shorts_max_seconds")
         val pureBlackTheme = booleanPreferencesKey("pure_black_theme")
         val downloadTreeUri = stringPreferencesKey("download_tree_uri")
     }
@@ -67,6 +68,7 @@ class SettingsRepository(context: Context) {
             rotateWithPhone = this[Keys.rotateWithPhone] ?: d.rotateWithPhone,
             privateStorage = this[Keys.privateStorage] ?: d.privateStorage,
             maxConcurrentDownloads = (this[Keys.maxConcurrentDownloads] ?: d.maxConcurrentDownloads).coerceIn(1, 6),
+            shortsMaxSeconds = (this[Keys.shortsMaxSeconds] ?: d.shortsMaxSeconds).coerceIn(10, 3600),
             pureBlackTheme = this[Keys.pureBlackTheme] ?: d.pureBlackTheme,
             downloadTreeUri = this[Keys.downloadTreeUri]?.ifBlank { null },
         )
@@ -83,6 +85,7 @@ class SettingsRepository(context: Context) {
         this[Keys.rotateWithPhone] = s.rotateWithPhone
         this[Keys.privateStorage] = s.privateStorage
         this[Keys.maxConcurrentDownloads] = s.maxConcurrentDownloads.coerceIn(1, 6)
+        this[Keys.shortsMaxSeconds] = s.shortsMaxSeconds.coerceIn(10, 3600)
         this[Keys.pureBlackTheme] = s.pureBlackTheme
         val tree = s.downloadTreeUri
         if (tree != null) this[Keys.downloadTreeUri] = tree else remove(Keys.downloadTreeUri)
