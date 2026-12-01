@@ -131,12 +131,36 @@ fun PlayerScreen(
         onDispose { playback.player.removeListener(listener) }
     }
 
-    // Turning the phone sideways while a wide video plays goes fullscreen.
-    val orientation = LocalConfiguration.current.orientation
-    LaunchedEffect(orientation) {
-        if (orientation == Configuration.ORIENTATION_LANDSCAPE && current != null && videoAspect > 1.1f && !fullscreen) {
-            onFullscreenChange(true)
+    // Turning the phone follows the phone itself (its motion sensor), not the screen, so it works
+    // even while fullscreen holds the screen sideways or auto-rotate is off:
+    // sideways → fullscreen for wide videos; upright again → back out (unless Rotate screen was used).
+    val isFullscreen by androidx.compose.runtime.rememberUpdatedState(fullscreen)
+    val wide by androidx.compose.runtime.rememberUpdatedState(videoAspect > 1.1f)
+    val changeFullscreen by androidx.compose.runtime.rememberUpdatedState(onFullscreenChange)
+    DisposableEffect(current != null, inPictureInPicture) {
+        if (current == null || inPictureInPicture) return@DisposableEffect onDispose { }
+        var lastPose: Boolean? = null // true = sideways
+        val listener = object : android.view.OrientationEventListener(context) {
+            override fun onOrientationChanged(degrees: Int) {
+                if (degrees == ORIENTATION_UNKNOWN) return
+                val sideways = when (degrees) {
+                    in 65..115, in 245..295 -> true
+                    in 0..25, in 335..359, in 155..205 -> false
+                    else -> return // in between: wait until it settles
+                }
+                val first = lastPose == null
+                if (sideways == lastPose) return
+                lastPose = sideways
+                val userLocked = PlayerOrientation.lock.value != null
+                when {
+                    sideways && !isFullscreen && wide -> changeFullscreen(true)
+                    // Not on the first reading: tapping fullscreen while holding the phone upright must stay fullscreen.
+                    !sideways && !first && isFullscreen && wide && !userLocked -> changeFullscreen(false)
+                }
+            }
         }
+        if (listener.canDetectOrientation()) listener.enable()
+        onDispose { listener.disable() }
     }
 
     if (current != null && (fullscreen || inPictureInPicture)) {
