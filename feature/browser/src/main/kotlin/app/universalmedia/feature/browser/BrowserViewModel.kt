@@ -214,8 +214,10 @@ class BrowserViewModel(
         updateTab(tabId) {
             // Our own load() already cleared the list; a new page from a link click clears
             // in-page finds but keeps what came from a shared link.
-            val kept = if (url == it.url) it.detected else it.detected.filter { d -> d.origin == DetectionOrigin.SHARE_INTENT }
-            it.copy(url = url, isLoading = true, progress = 5, detected = kept)
+            val samePage = url == it.url
+            val kept = if (samePage) it.detected else it.detected.filter { d -> d.origin == DetectionOrigin.SHARE_INTENT }
+            // A new page has its own cover picture; don't show the last video's.
+            it.copy(url = url, isLoading = true, progress = 5, detected = kept, pagePoster = if (samePage) it.pagePoster else null)
         }
     }
 
@@ -228,7 +230,16 @@ class BrowserViewModel(
 
     override fun onUrlChanged(tabId: String, url: String) {
         if (url == BLANK) return
-        updateTab(tabId) { it.copy(url = url) }
+        updateTab(tabId) {
+            // Sites that switch videos without reloading (only the address changes): start fresh too.
+            // Only after the page has loaded: during a load this is just a redirect, and what was found stays.
+            val newPage = !it.isLoading && it.url.isNotEmpty() && url.substringBefore('#') != it.url.substringBefore('#')
+            if (newPage) {
+                it.copy(url = url, pagePoster = null, detected = it.detected.filter { d -> d.origin == DetectionOrigin.SHARE_INTENT })
+            } else {
+                it.copy(url = url)
+            }
+        }
         resolvePageIfSupported(tabId, url, null)
     }
 
@@ -276,8 +287,12 @@ class BrowserViewModel(
         viewModelScope.launch(Dispatchers.Default) {
             // What the page declares as its own video (Open Graph, JSON-LD, <video>, player setup).
             val declared = PageMetadata.read(html, pageUrl)
+            // Only if the tab is still on the page this HTML came from.
             declared.posterUrl?.let { poster ->
-                updateTab(tabId) { tab -> tab.copy(pagePoster = tab.pagePoster ?: poster, detected = tab.detected.map { withPoster(it, poster) }) }
+                updateTab(tabId) { tab ->
+                    if (pageUrl != null && tab.url != pageUrl) tab
+                    else tab.copy(pagePoster = poster, detected = tab.detected.map { withPoster(it, poster) })
+                }
             }
             declared.urls.forEach { resolveFound(tabId, it, null, declared) }
             // Fill in the length for media the player already loaded, when the page states it.

@@ -35,7 +35,8 @@ internal object MediaPreview {
 
     fun cached(item: DetectedMedia): Bitmap? = cache.get(key(item))
 
-    private fun key(item: DetectedMedia) = item.mediaUrl
+    // The picture depends on the file and, for streams, on the page's cover picture.
+    private fun key(item: DetectedMedia) = item.mediaUrl + "|" + item.thumbnailUrl.orEmpty()
 
     suspend fun load(context: Context, item: DetectedMedia): Bitmap? = withContext(Dispatchers.IO) {
         val key = key(item)

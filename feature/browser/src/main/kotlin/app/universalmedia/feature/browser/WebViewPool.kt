@@ -156,6 +156,8 @@ class WebViewPool(private val context: Context) {
                 if (view == null || url == null) return
                 events.onUrlChanged(tabId, url)
                 events.onNavigationState(tabId, view.canGoBack(), view.canGoForward())
+                // Sites that change video without a reload: read the page again once it settles.
+                view.postDelayed({ if (view.url == url && views[tabId] === view) readPageSource(view, tabId, events) }, 2_000)
             }
 
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
