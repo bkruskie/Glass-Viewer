@@ -21,6 +21,10 @@ The app looks at the requests a page makes, the stream links in its code, and wh
 
 **Save without leaving the app you're in:** in any app, tap Share › **Save video**. Universal Media checks the link in the background and sends a notification: **Save** downloads the best quality, **Choose quality** opens the options. If the site only shows its video in a browser, the notification opens the page for you.
 
+**Sites' own Download buttons** (Vimeo, Google Drive, your own cloud storage…) save straight into your Library when the file is a video or song.
+
+**Your own YouTube videos:** YouTube lets owners download their uploads from YouTube Studio (Content › ⋮ › Download; 720p or 360p) or get all of them via Google Takeout. Google usually blocks signing in inside apps' built-in browsers, so do this in Chrome, then add the file with Library › **Add files**.
+
 You can also **share** a link to Universal Media from any app, or open copied links.
 
 Videos protected by DRM (most paid streaming services) can't be saved; the app says so instead of saving a broken file.

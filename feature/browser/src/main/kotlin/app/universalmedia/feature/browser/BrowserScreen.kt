@@ -161,6 +161,12 @@ fun BrowserScreen(
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
     }
+    LaunchedEffect(viewModel) {
+        viewModel.saveRequests.collect { media ->
+            Toast.makeText(context, "Saving “${media.title ?: "video"}”…", Toast.LENGTH_SHORT).show()
+            onSave(media, media.variants.firstOrNull())
+        }
+    }
 
     Column(modifier.fillMaxSize()) {
         // Toolbar is drawn above the page (zIndex) so web content can never cover it.

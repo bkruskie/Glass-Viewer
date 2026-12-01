@@ -277,6 +277,42 @@ class BrowserViewModel(
         }
     }
 
+    private val _saveRequests = MutableSharedFlow<DetectedMedia>(extraBufferCapacity = 4)
+
+    /** Files a site offered through its own Download button; the screen saves them like any other. */
+    val saveRequests: SharedFlow<DetectedMedia> = _saveRequests.asSharedFlow()
+
+    override fun onDownloadRequested(tabId: String, url: String, contentDisposition: String?, mimeType: String?, contentLength: Long) {
+        val name = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
+        val ext = name.substringAfterLast('.', "")
+        val format = mimeType?.let { app.universalmedia.core.model.MediaFormat.fromMimeType(it) }
+            ?: app.universalmedia.core.model.MediaFormat.fromExtension(ext)
+        if (format == null || format.kind == app.universalmedia.core.model.MediaKind.SUBTITLE || format.kind == app.universalmedia.core.model.MediaKind.UNKNOWN) {
+            _messages.tryEmit("“$name” isn't a video or song, so Universal Media doesn't save it. Open the page in your phone's browser to download it.")
+            return
+        }
+        val tab = session.value.tabs.firstOrNull { it.id == tabId }
+        val media = DetectedMedia(
+            id = "dl" + url.hashCode().toUInt().toString(16),
+            mediaUrl = url,
+            format = format,
+            origin = DetectionOrigin.IN_APP_BROWSER,
+            detectedAtMillis = System.currentTimeMillis(),
+            pageUrl = tab?.url?.ifBlank { null },
+            title = name.substringBeforeLast('.').ifBlank { tab?.title },
+            sourceHost = UrlUtils.hostOf(tab?.url ?: url),
+            mimeType = mimeType ?: format.mimeTypes.firstOrNull(),
+            variants = listOf(
+                app.universalmedia.core.model.MediaVariant(
+                    url = url,
+                    format = format,
+                    estimatedBytes = contentLength.takeIf { it > 0 },
+                ),
+            ),
+        )
+        _saveRequests.tryEmit(media)
+    }
+
     override fun onPageMedia(tabId: String, urls: List<String>) {
         urls.forEach { onResourceRequest(tabId, it, null) }
     }

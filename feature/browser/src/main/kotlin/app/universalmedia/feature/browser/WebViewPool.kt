@@ -40,6 +40,9 @@ interface BrowserEvents {
 
     /** The page's HTML, scanned for stream links embedded in player configuration. */
     fun onPageSource(tabId: String, html: String)
+
+    /** The site offered a file through its own Download button or link. */
+    fun onDownloadRequested(tabId: String, url: String, contentDisposition: String?, mimeType: String?, contentLength: Long) {}
 }
 
 /**
@@ -135,6 +138,10 @@ class WebViewPool(private val context: Context) {
         }
         installLiveProbe(this, tabId, events)
 
+        // A site's own Download button (YouTube Studio, Google Drive, Vimeo…): hand the file to the app.
+        setDownloadListener { url, _, contentDisposition, mimeType, contentLength ->
+            events.onDownloadRequested(tabId, url, contentDisposition, mimeType, contentLength)
+        }
         webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 url?.let { events.onPageStarted(tabId, it) }
