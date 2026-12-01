@@ -76,6 +76,12 @@ class Mp4Converter(private val env: DownloadEnvironment) {
         }
     }
 
+    private fun isTs(item: MediaItemEntity): Boolean {
+        val mime = item.mimeType?.lowercase().orEmpty()
+        val path = item.uri.substringBefore('?').lowercase()
+        return mime == "video/mp2t" || mime == "video/mpeg" || path.endsWith(".ts") || path.endsWith(".m2ts")
+    }
+
     companion object {
         /** Any saved video that isn't MP4 already (.ts, .webm, .mkv, .mov…). */
         fun needsConversion(item: MediaItemEntity): Boolean {
@@ -143,29 +149,52 @@ class Mp4Converter(private val env: DownloadEnvironment) {
         val dir = File(context.cacheDir, "convert").apply { mkdirs() }
         val out = File(dir, "${item.id}.mp4").apply { delete() }
         try {
-            export(Uri.parse(item.uri), out) { pct ->
+            val source = Uri.parse(item.uri)
+            val onPct: (Int) -> Unit = { pct ->
                 _progress.value = Progress(item.title, index, count, pct)
                 _queue.value = _queue.value.copy(percent = pct)
             }
-            _progress.value = Progress(item.title, index, count, 100)
-            check(out.length() > 0) { "Nothing was written" }
-            // Index first, so TVs (Roku) can start playing without fetching the end of the file.
-            val fast = File(dir, "${item.id}.fast.mp4").apply { delete() }
-            val final = if (withContext(Dispatchers.IO) { runCatching { FastStart.process(out, fast) }.getOrDefault(false) }) {
-                out.delete()
-                fast.renameTo(out)
-                out
+            val final: File
+            var known: TsToMp4.Info? = null
+            if (isTs(item)) {
+                // Saved streams: our own converter (plain Kotlin, no phone video tools, can't crash on odd files).
+                val size = item.sizeBytes ?: runCatching {
+                    context.contentResolver.openAssetFileDescriptor(source, "r")?.use { it.length }
+                }.getOrNull() ?: 0L
+                known = withContext(Dispatchers.IO) {
+                    try {
+                        TsToMp4.convert(
+                            { context.contentResolver.openInputStream(source) ?: throw java.io.IOException("the file couldn't be read") },
+                            size, out, onPct,
+                        )
+                    } catch (e: TsToMp4.UnsupportedFormatException) {
+                        throw IllegalStateException(e.message)
+                    }
+                }
+                final = out // index already first
             } else {
-                fast.delete()
-                out
+                export(source, out, onPct)
+                _progress.value = Progress(item.title, index, count, 100)
+                check(out.length() > 0) { "Nothing was written" }
+                // Index first, so TVs (Roku) can start playing without fetching the end of the file.
+                val fast = File(dir, "${item.id}.fast.mp4").apply { delete() }
+                final = if (withContext(Dispatchers.IO) { runCatching { FastStart.process(out, fast) }.getOrDefault(false) }) {
+                    out.delete()
+                    fast.renameTo(out)
+                    out
+                } else {
+                    fast.delete()
+                    out
+                }
             }
-            verify(Uri.parse(item.uri), final)
-            // The MP4 goes where the original was: private stays private.
+            verify(Uri.parse(item.uri), final, known)
+            // The MP4 goes where the original was: private stays private (moved, not copied, to save space).
+            val length = out.length()
             val target = DownloadStorage(context).publish(
                 out, FileNames.build(item.title, null, "mp4"), "video/mp4", isAudio = false,
-                treeUri = null, private = PrivateLibrary.isPrivate(context, Uri.parse(item.uri)),
+                treeUri = null, private = PrivateLibrary.isPrivate(context, Uri.parse(item.uri)), moveSource = true,
             )
-            env.mediaItemDao.replaceFile(item.id, target.toString(), "video/mp4", out.length())
+            env.mediaItemDao.replaceFile(item.id, target.toString(), "video/mp4", length)
             // The .ts is no longer needed; files the app saved can be removed directly.
             withContext(Dispatchers.IO) { runCatching { context.contentResolver.delete(Uri.parse(item.uri), null, null) } }
             target
@@ -229,7 +258,7 @@ class Mp4Converter(private val env: DownloadEnvironment) {
     }
 
     /** The .mp4 must have a picture, and sound if the original had sound. */
-    private fun verify(input: Uri, out: File) {
+    private fun verify(input: Uri, out: File, known: TsToMp4.Info? = null) {
         fun tracks(setup: (MediaExtractor) -> Unit): Pair<Boolean, Boolean> {
             val ex = MediaExtractor()
             return try {
@@ -240,7 +269,9 @@ class Mp4Converter(private val env: DownloadEnvironment) {
                 ex.release()
             }
         }
-        val (_, inAudio) = runCatching { tracks { it.setDataSource(env.context, input, null) } }.getOrDefault(true to false)
+        // For .ts files the converter already knows; don't open the original with the phone's tools.
+        val inAudio = known?.hasAudio
+            ?: runCatching { tracks { it.setDataSource(env.context, input, null) } }.getOrDefault(true to false).second
         val (outVideo, outAudio) = tracks { it.setDataSource(out.absolutePath) }
         check(outVideo) { "the converted file has no picture" }
         check(!inAudio || outAudio) { "the converted file lost its sound" }
@@ -254,7 +285,7 @@ class Mp4Converter(private val env: DownloadEnvironment) {
                 r.release()
             }
         }.getOrNull()
-        val before = duration { it.setDataSource(env.context, input) }
+        val before = known?.durationMs ?: duration { it.setDataSource(env.context, input) }
         val after = duration { it.setDataSource(out.absolutePath) }
         if (before != null && before > 10_000 && after != null) {
             check(after >= before * 0.95) { "the converted file came out shorter than the original" }
