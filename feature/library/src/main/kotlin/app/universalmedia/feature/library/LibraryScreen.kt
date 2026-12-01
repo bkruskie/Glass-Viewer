@@ -106,6 +106,7 @@ fun LibraryScreen(
     var openPlaylist by remember { mutableStateOf<app.universalmedia.core.database.PlaylistSummary?>(null) }
     var addingToPlaylist by remember { mutableStateOf<MediaItemEntity?>(null) }
     var detailsFor by remember { mutableStateOf<MediaItemEntity?>(null) }
+    var converting by remember { mutableStateOf(false) }
     var foldering by remember { mutableStateOf<MediaItemEntity?>(null) }
     var folderMenu by remember { mutableStateOf<String?>(null) }
     var renamingFolder by remember { mutableStateOf<String?>(null) }
@@ -248,6 +249,12 @@ fun LibraryScreen(
                     Text("Play all ${state.items.size}")
                 }
             }
+            val everything by viewModel.allItems.collectAsStateWithLifecycle()
+            if (everything.any { viewModel.canConvert(it) }) {
+                androidx.compose.material3.TextButton(onClick = { converting = true }, modifier = Modifier.padding(start = 8.dp)) {
+                    Text("Convert to MP4…")
+                }
+            }
 
             if (state.items.isEmpty()) {
                 Text(
@@ -275,7 +282,7 @@ fun LibraryScreen(
                             onFolder = { foldering = item },
                             onCopy = { exporting = item to false; treePicker.launch(null) },
                             onMove = { exporting = item to true; treePicker.launch(null) },
-                            onConvert = if (viewModel.canConvert(item)) ({ viewModel.convertToMp4(item) }) else null,
+                            onConvert = if (viewModel.canConvert(item)) ({ converting = true }) else null,
                         )
                     }
                 }
@@ -303,6 +310,7 @@ fun LibraryScreen(
     renamingFolder?.let { old ->
         NameDialog("Rename folder", "Rename", initial = old, onDone = { viewModel.renameFolder(old, it) }, onDismiss = { renamingFolder = null })
     }
+    if (converting) ConvertSheet(viewModel, onDismiss = { converting = false })
     detailsFor?.let { item -> DetailsDialog(item, viewModel, onDismiss = { detailsFor = null }) }
     addingToPlaylist?.let { item -> AddToPlaylistSheet(item, viewModel, onDismiss = { addingToPlaylist = null }) }
     openPlaylist?.let { p ->
@@ -435,7 +443,7 @@ private fun MediaRow(
                 DropdownMenuItem(text = { Text("Details") }, onClick = { menu = false; onDetails() })
                 DropdownMenuItem(text = { Text(if (item.folder == null) "Put in folder…" else "Change folder…") }, onClick = { menu = false; onFolder() })
                 onConvert?.let { convert ->
-                    DropdownMenuItem(text = { Text("Convert to MP4 (for TVs)") }, onClick = { menu = false; convert() })
+                    DropdownMenuItem(text = { Text("Convert to MP4…") }, onClick = { menu = false; convert() })
                 }
                 DropdownMenuItem(text = { Text("Copy to phone folder…") }, onClick = { menu = false; onCopy() })
                 DropdownMenuItem(text = { Text("Move to phone folder…") }, onClick = { menu = false; onMove() })

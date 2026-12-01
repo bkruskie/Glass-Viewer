@@ -110,7 +110,7 @@ internal fun LibraryShareCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     androidx.compose.material3.FilledTonalButton(
-                        onClick = { converter.convertAllInBackground(tsItems) },
+                        onClick = { converter.enqueue(tsItems) },
                         modifier = Modifier.padding(top = 8.dp),
                     ) { Text(if (tsItems.size == 1) "Convert to MP4" else "Convert all ${tsItems.size} to MP4") }
                 }

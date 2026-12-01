@@ -57,20 +57,20 @@ class LibraryViewModel(
 
     fun canConvert(item: MediaItemEntity): Boolean = converter != null && Mp4Converter.needsConversion(item)
 
-    /** .ts → .mp4, so TVs (Roku) can pause and skip. The library entry is updated in place. */
-    fun convertToMp4(item: MediaItemEntity) {
+    /** Every library item (for the Convert to MP4 picker, which ignores the current filter). */
+    val allItems: StateFlow<List<MediaItemEntity>> = dao.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val conversion: StateFlow<Mp4Converter.Queue> = converter?.queue ?: MutableStateFlow(Mp4Converter.Queue())
+    val conversionResult: StateFlow<String?> = converter?.lastResult ?: MutableStateFlow(null)
+
+    /** Converts the chosen videos to MP4, one after another (TVs can then pause and skip). */
+    fun convertToMp4(items: List<MediaItemEntity>) {
         val c = converter ?: return
-        viewModelScope.launch {
-            val watch = launch { c.progress.collect { p -> _busy.value = p?.let { "Converting “${it.title}” to MP4… ${it.percent}%" } } }
-            val result = c.convert(item)
-            watch.cancel()
-            _busy.value = null
-            _message.value = result.fold(
-                onSuccess = { "Converted to MP4. TVs can now pause and skip it." },
-                onFailure = { "Couldn't convert: ${it.message ?: "unknown error"}. The original was kept." },
-            )
-        }
+        c.enqueue(items)
+        if (items.size == 1) _message.value = "Converting “${items.first().title}” to MP4…"
     }
+
 
     val playlists: StateFlow<List<PlaylistSummary>> = playlistDao.observeSummaries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
