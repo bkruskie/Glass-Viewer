@@ -84,6 +84,13 @@ class Mp4Converter(private val env: DownloadEnvironment) {
 
     companion object {
         /** Any saved video that isn't MP4 already (.ts, .webm, .mkv, .mov…). */
+        /** Streams saved as .ts, which the in-app converter handles exactly. Used for auto-convert. */
+        fun needsAutoConversion(item: MediaItemEntity): Boolean {
+            val mime = item.mimeType?.lowercase().orEmpty()
+            val path = item.uri.substringBefore('?').lowercase()
+            return mime == "video/mp2t" || mime == "video/mpeg" || path.endsWith(".ts") || path.endsWith(".m2ts")
+        }
+
         fun needsConversion(item: MediaItemEntity): Boolean {
             val mime = item.mimeType?.lowercase().orEmpty()
             val path = item.uri.substringBefore('?').lowercase()

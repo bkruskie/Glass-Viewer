@@ -20,6 +20,8 @@ data class AppSettings(
     val blockAds: Boolean = true,
     // Downloads (consumed by the download engine, Milestone 3)
     val wifiOnlyDownloads: Boolean = false,
+    /** After a stream download, re-package it as MP4 automatically so TVs can pause and skip. */
+    val autoConvertToMp4: Boolean = true,
     /** Turn the app with the phone on every screen, even when the phone's Auto rotate is off. */
     val rotateWithPhone: Boolean = true,
     /** Save downloads inside the app, where Gallery and other apps can't see them. */

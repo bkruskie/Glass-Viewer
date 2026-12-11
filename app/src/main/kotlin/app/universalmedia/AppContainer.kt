@@ -203,5 +203,16 @@ class UniversalMediaApp : Application(), DownloadEnvironmentProvider, PlaybackHo
                 if (on) runCatching { container.mp4Converter.prepareForTv(container.database.mediaItemDao().observeAll().first()) }
             }
         }
+        // Auto-convert saved streams (.ts) to MP4 so they're ready for TVs, when the setting is on.
+        container.appScope.launch {
+            val attempted = java.util.Collections.synchronizedSet(mutableSetOf<Long>())
+            container.database.mediaItemDao().observeAll().collect { items ->
+                if (!container.settings.settings.first().autoConvertToMp4) return@collect
+                val fresh = items.filter {
+                    app.universalmedia.media.download.Mp4Converter.needsAutoConversion(it) && attempted.add(it.id)
+                }
+                if (fresh.isNotEmpty()) container.mp4Converter.enqueue(fresh)
+            }
+        }
     }
 }

@@ -35,7 +35,7 @@ When a video can't be saved — protected by DRM, or behind a sign-in or paywall
 
 - Several at once, with pause, resume and retry. Optionally Wi-Fi only (Settings).
 - Saved to **Movies › Universal Media** (music to **Music › Universal Media**), or a folder you choose in Settings, and added to the Library.
-- Streams (HLS) are saved as `.ts` files, which play in this app, VLC and most TVs.
+- Streams (HLS) are saved as `.ts` files, which play in this app, VLC and most TVs. With **Auto-convert streams to MP4** on (Settings › Downloads, on by default), each saved stream is re-packaged as MP4 right after download, so it's ready for the Roku and other TVs with no extra step. Same quality; the original is replaced only after the MP4 checks out.
 - When a download finishes, the app offers to play it.
 - If something goes wrong, tap the download, then **Technical details**, and share what it says.
 

@@ -194,6 +194,11 @@ fun SettingsScreen(
                 "Wait for Wi-Fi before starting downloads",
                 settings.wifiOnlyDownloads,
             ) { v -> update { it.copy(wifiOnlyDownloads = v) } }
+            SwitchRow(
+                "Auto-convert streams to MP4",
+                "After a stream download, re-package it as MP4 so TVs can pause and skip it",
+                settings.autoConvertToMp4,
+            ) { v -> update { it.copy(autoConvertToMp4 = v) } }
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
                 Text("Simultaneous downloads: ${settings.maxConcurrentDownloads}", style = MaterialTheme.typography.bodyLarge)
                 Slider(

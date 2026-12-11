@@ -36,6 +36,7 @@ class SettingsRepository(context: Context) {
         val rotateWithPhone = booleanPreferencesKey("rotate_with_phone")
         val privateStorage = booleanPreferencesKey("private_storage")
         val maxConcurrentDownloads = intPreferencesKey("max_concurrent_downloads")
+        val autoConvertToMp4 = booleanPreferencesKey("auto_convert_mp4")
         val appLockEnabled = booleanPreferencesKey("app_lock_enabled")
         val appLockPin = stringPreferencesKey("app_lock_pin")
         val appLockBiometric = booleanPreferencesKey("app_lock_biometric")
@@ -74,6 +75,7 @@ class SettingsRepository(context: Context) {
             rotateWithPhone = this[Keys.rotateWithPhone] ?: d.rotateWithPhone,
             privateStorage = this[Keys.privateStorage] ?: d.privateStorage,
             maxConcurrentDownloads = (this[Keys.maxConcurrentDownloads] ?: d.maxConcurrentDownloads).coerceIn(1, 6),
+            autoConvertToMp4 = this[Keys.autoConvertToMp4] ?: d.autoConvertToMp4,
             appLockEnabled = this[Keys.appLockEnabled] ?: d.appLockEnabled,
             appLockPin = this[Keys.appLockPin] ?: d.appLockPin,
             appLockBiometric = this[Keys.appLockBiometric] ?: d.appLockBiometric,
@@ -97,6 +99,7 @@ class SettingsRepository(context: Context) {
         this[Keys.rotateWithPhone] = s.rotateWithPhone
         this[Keys.privateStorage] = s.privateStorage
         this[Keys.maxConcurrentDownloads] = s.maxConcurrentDownloads.coerceIn(1, 6)
+        this[Keys.autoConvertToMp4] = s.autoConvertToMp4
         this[Keys.appLockEnabled] = s.appLockEnabled
         s.appLockPin?.let { this[Keys.appLockPin] = it } ?: this.remove(Keys.appLockPin)
         this[Keys.appLockBiometric] = s.appLockBiometric
