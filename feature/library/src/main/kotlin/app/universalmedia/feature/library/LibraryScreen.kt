@@ -86,7 +86,10 @@ fun LibraryScreen(
     onPlayList: (name: String, items: List<MediaItemEntity>, startIndex: Int) -> Unit = { _, _, _ -> },
     onOpenShorts: () -> Unit = {},
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val realState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Opened with the decoy PIN: show nothing, so the library looks empty.
+    val decoy = app.universalmedia.core.ui.LocalDecoyMode.current
+    val state = if (decoy) LibraryUiState(folder = realState.folder, filter = realState.filter, sort = realState.sort) else realState
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -129,7 +132,7 @@ fun LibraryScreen(
         if (tree != null && job != null) viewModel.copyToFolder(job.first, tree, move = job.second)
     }
     var newPlaylist by remember { mutableStateOf(false) }
-    val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val playlists by if (app.universalmedia.core.ui.LocalDecoyMode.current) remember { androidx.compose.runtime.mutableStateOf(emptyList<app.universalmedia.core.database.PlaylistSummary>()) } else viewModel.playlists.collectAsStateWithLifecycle()
     var deleting by remember { mutableStateOf<MediaItemEntity?>(null) }
 
     LaunchedEffect(message) {
@@ -264,7 +267,7 @@ fun LibraryScreen(
                     Text("Play all ${state.items.size}")
                 }
             }
-            val everything by viewModel.allItems.collectAsStateWithLifecycle()
+            val everything by if (decoy) remember { androidx.compose.runtime.mutableStateOf(emptyList<MediaItemEntity>()) } else viewModel.allItems.collectAsStateWithLifecycle()
             if (everything.any { viewModel.canConvert(it) }) {
                 androidx.compose.material3.TextButton(onClick = { converting = true }, modifier = Modifier.padding(start = 8.dp)) {
                     Text("Convert to MP4…")

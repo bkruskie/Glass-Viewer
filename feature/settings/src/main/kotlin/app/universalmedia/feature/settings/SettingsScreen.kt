@@ -117,6 +117,19 @@ fun SettingsScreen(
                 )
             }
 
+            SectionHeader("App lock")
+            AppLockSection(
+                settings = settings,
+                update = { transform -> update(transform) },
+                canBiometric = remember {
+                    androidx.biometric.BiometricManager.from(context).canAuthenticate(
+                        androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK,
+                    ) != androidx.biometric.BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
+                },
+                switchRow = { t, sub, on, change -> SwitchRow(t, sub, on, onChange = change) },
+                clickRow = { t, sub, click -> ClickRow(t, sub, click) },
+            )
+
             SectionHeader("Media detection")
             SwitchRow(
                 "Detect media automatically",

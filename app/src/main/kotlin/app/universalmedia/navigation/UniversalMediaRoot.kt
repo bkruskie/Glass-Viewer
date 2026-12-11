@@ -18,6 +18,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.universalmedia.core.ui.LocalDecoyMode
 import app.universalmedia.core.database.DownloadEntity
 import app.universalmedia.core.model.DownloadStatus
 import android.app.Application
@@ -392,11 +393,12 @@ fun UniversalMediaRoot(
                     )
                 }
                 composable(SHORTS_ROUTE) {
+                    val decoyNow = LocalDecoyMode.current
                     val settingsNow by container.settings.settings.collectAsStateWithLifecycle(app.universalmedia.core.model.AppSettings())
                     val all by remember { container.database.mediaItemDao().observeAll() }.collectAsStateWithLifecycle(emptyList())
                     val maxMs = settingsNow.shortsMaxSeconds * 1000L
-                    val shorts = remember(all, maxMs) {
-                        all.filter { item ->
+                    val shorts = remember(all, maxMs, decoyNow) {
+                        if (decoyNow) emptyList() else all.filter { item ->
                             val d = item.durationMs ?: 0L
                             item.mimeType?.startsWith("audio") != true && d in 1..maxMs
                         }.sortedByDescending { it.addedAt }

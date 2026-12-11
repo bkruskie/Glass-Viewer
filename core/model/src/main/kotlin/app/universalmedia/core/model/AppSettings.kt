@@ -31,4 +31,17 @@ data class AppSettings(
     val downloadTreeUri: String? = null,
     // Appearance
     val pureBlackTheme: Boolean = false,
+    // App lock
+    /** Require a PIN or fingerprint to open the app. */
+    val appLockEnabled: Boolean = false,
+    /** Salted PBKDF2 hash of the real PIN, "salt:hash" (base64). Null = no PIN set. */
+    val appLockPin: String? = null,
+    /** Offer fingerprint/face unlock alongside the PIN. */
+    val appLockBiometric: Boolean = true,
+    /** Optional second PIN that opens the app with an empty-looking library. */
+    val decoyPin: String? = null,
+    /** Block screenshots, screen recordings and screen sharing of this app's own screens. */
+    val secureScreen: Boolean = false,
+    /** Turn the phone face-down to jump out of the app and re-lock it. */
+    val faceDownHide: Boolean = false,
 )

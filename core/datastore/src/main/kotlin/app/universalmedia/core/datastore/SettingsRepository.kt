@@ -36,6 +36,12 @@ class SettingsRepository(context: Context) {
         val rotateWithPhone = booleanPreferencesKey("rotate_with_phone")
         val privateStorage = booleanPreferencesKey("private_storage")
         val maxConcurrentDownloads = intPreferencesKey("max_concurrent_downloads")
+        val appLockEnabled = booleanPreferencesKey("app_lock_enabled")
+        val appLockPin = stringPreferencesKey("app_lock_pin")
+        val appLockBiometric = booleanPreferencesKey("app_lock_biometric")
+        val decoyPin = stringPreferencesKey("decoy_pin")
+        val secureScreen = booleanPreferencesKey("secure_screen")
+        val faceDownHide = booleanPreferencesKey("face_down_hide")
         val shortsMaxSeconds = intPreferencesKey("shorts_max_seconds")
         val pureBlackTheme = booleanPreferencesKey("pure_black_theme")
         val downloadTreeUri = stringPreferencesKey("download_tree_uri")
@@ -68,6 +74,12 @@ class SettingsRepository(context: Context) {
             rotateWithPhone = this[Keys.rotateWithPhone] ?: d.rotateWithPhone,
             privateStorage = this[Keys.privateStorage] ?: d.privateStorage,
             maxConcurrentDownloads = (this[Keys.maxConcurrentDownloads] ?: d.maxConcurrentDownloads).coerceIn(1, 6),
+            appLockEnabled = this[Keys.appLockEnabled] ?: d.appLockEnabled,
+            appLockPin = this[Keys.appLockPin] ?: d.appLockPin,
+            appLockBiometric = this[Keys.appLockBiometric] ?: d.appLockBiometric,
+            decoyPin = this[Keys.decoyPin] ?: d.decoyPin,
+            secureScreen = this[Keys.secureScreen] ?: d.secureScreen,
+            faceDownHide = this[Keys.faceDownHide] ?: d.faceDownHide,
             shortsMaxSeconds = (this[Keys.shortsMaxSeconds] ?: d.shortsMaxSeconds).coerceIn(10, 3600),
             pureBlackTheme = this[Keys.pureBlackTheme] ?: d.pureBlackTheme,
             downloadTreeUri = this[Keys.downloadTreeUri]?.ifBlank { null },
@@ -85,6 +97,12 @@ class SettingsRepository(context: Context) {
         this[Keys.rotateWithPhone] = s.rotateWithPhone
         this[Keys.privateStorage] = s.privateStorage
         this[Keys.maxConcurrentDownloads] = s.maxConcurrentDownloads.coerceIn(1, 6)
+        this[Keys.appLockEnabled] = s.appLockEnabled
+        if (s.appLockPin != null) this[Keys.appLockPin] = s.appLockPin else this.remove(Keys.appLockPin)
+        this[Keys.appLockBiometric] = s.appLockBiometric
+        if (s.decoyPin != null) this[Keys.decoyPin] = s.decoyPin else this.remove(Keys.decoyPin)
+        this[Keys.secureScreen] = s.secureScreen
+        this[Keys.faceDownHide] = s.faceDownHide
         this[Keys.shortsMaxSeconds] = s.shortsMaxSeconds.coerceIn(10, 3600)
         this[Keys.pureBlackTheme] = s.pureBlackTheme
         val tree = s.downloadTreeUri

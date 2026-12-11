@@ -91,6 +91,18 @@ While something plays on the TV, a small remote sits above the bottom bar on eve
 
 Only someone with that address can connect. Sharing stops when you tap Stop or after 20 minutes without use. Keep the panel open during large transfers.
 
+## App lock
+
+Turn it on at **Settings › App lock**.
+
+- **PIN:** set a PIN (4+ digits) to lock the app. It's needed every time the app opens or comes back from the background.
+- **Fingerprint or face:** unlock with biometrics as well, if your phone has them.
+- **Decoy PIN:** an optional second PIN that opens the app with an empty-looking library, downloads and shorts, for when someone asks you to unlock it. Your real content is untouched and the real PIN still shows everything.
+- **Turn face-down to hide:** lay the phone face-down to jump out of the app and re-lock it.
+- **Block screenshots and recordings:** stops the app's own screens being captured, recorded or shared (this also blocks casting the app's screen). It's separate from the app lock and doesn't affect the app's own screen recorder.
+
+The PIN is stored only as a scrambled hash on the phone, never in readable form, and never leaves the device. If you forget it, clearing the app's data (or reinstalling) resets the lock, but that also removes the private library, so keep a backup.
+
 ## Privacy
 
 - **Quiet notifications:** downloads and conversions aren't announced. While the app works in the background Android requires a notification; it only says "Working…" (no titles) and is hidden on the lock screen.

@@ -79,7 +79,9 @@ fun DownloadsScreen(
     onOpenBrowser: () -> Unit,
     onPlay: (DownloadEntity) -> Unit = {},
 ) {
-    val downloads by remember(manager) { manager.observe() }.collectAsStateWithLifecycle(emptyList())
+    val decoy = app.universalmedia.core.ui.LocalDecoyMode.current
+    val realDownloads by remember(manager) { manager.observe() }.collectAsStateWithLifecycle(emptyList())
+    val downloads = if (decoy) emptyList() else realDownloads
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current

@@ -4,6 +4,7 @@
 
     <!-- Later milestones add ACCESS_WIFI_STATE / CHANGE_WIFI_MULTICAST_STATE (TV discovery)
          and NEARBY_WIFI_DEVICES (transfer). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
