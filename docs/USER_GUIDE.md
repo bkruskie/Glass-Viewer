@@ -64,6 +64,10 @@ When a video can't be saved — protected by DRM, or behind a sign-in or paywall
 - **Free up space:** the broom icon in the Library lists your biggest files, marks which you've watched, and removes the ones you tick in one step.
 - **Shorts** chip: your short videos, one per screen. Swipe up for the next, down for the previous; each one loops, tap to pause. The timer button sets what counts as a short (30 s up to 15 min; 2 min to start), **Shuffle** mixes the order, and the expand button opens the rest in the full player.
 
+## Multi-view: watch several at once
+
+The grid icon at the top of the **Library** opens Multi-view. Pick 2–4 videos and they play together in a grid. One tile carries the sound; tap another tile to switch the sound to it, or use a tile's speaker button to turn its sound on as well and mix. Play or pause them all with the bottom button. Four at once is demanding; if a phone can't keep up, use fewer tiles or lower-quality videos.
+
 ## Connect: TVs
 
 Your phone and TV must be on the same Wi-Fi.

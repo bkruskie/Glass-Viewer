@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -88,6 +89,7 @@ fun LibraryScreen(
     onPlayList: (name: String, items: List<MediaItemEntity>, startIndex: Int) -> Unit = { _, _, _ -> },
     onOpenShorts: () -> Unit = {},
     onOpenCamera: () -> Unit = {},
+    onOpenMultiView: () -> Unit = {},
 ) {
     val realState by viewModel.uiState.collectAsStateWithLifecycle()
     // Opened with the decoy PIN: show nothing, so the library looks empty.
@@ -166,6 +168,7 @@ fun LibraryScreen(
                 },
                 actions = {
                     IconButton(onClick = onOpenCamera) { Icon(Icons.Rounded.PhotoCamera, contentDescription = "Private camera") }
+                    IconButton(onClick = onOpenMultiView) { Icon(Icons.Rounded.GridView, contentDescription = "Multi-view") }
                     IconButton(onClick = { cleaning = true }) { Icon(Icons.Rounded.CleaningServices, contentDescription = "Free up space") }
                     IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
                 },

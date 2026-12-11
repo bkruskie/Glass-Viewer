@@ -112,6 +112,7 @@ enum class TopDestination(val route: String, val label: String, val icon: ImageV
 private const val SETTINGS_ROUTE = "settings"
 private const val SHORTS_ROUTE = "shorts"
 private const val CAMERA_ROUTE = "camera"
+private const val MULTIVIEW_ROUTE = "multiview"
 
 @Composable
 fun UniversalMediaRoot(
@@ -239,7 +240,7 @@ fun UniversalMediaRoot(
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
-    val showBottomBar = destination?.route != SETTINGS_ROUTE && destination?.route != SHORTS_ROUTE && destination?.route != CAMERA_ROUTE && webViewPool.fullscreen == null &&
+    val showBottomBar = destination?.route != SETTINGS_ROUTE && destination?.route != SHORTS_ROUTE && destination?.route != CAMERA_ROUTE && destination?.route != MULTIVIEW_ROUTE && webViewPool.fullscreen == null &&
         !playerFullscreen && !inPictureInPicture
     val openSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
     // Landscape phones and wide screens: tabs move to a side rail so content keeps its height.
@@ -396,6 +397,21 @@ fun UniversalMediaRoot(
                             playback.player.pause()
                             navController.navigate(CAMERA_ROUTE) { launchSingleTop = true }
                         },
+                        onOpenMultiView = {
+                            playback.player.pause()
+                            navController.navigate(MULTIVIEW_ROUTE) { launchSingleTop = true }
+                        },
+                    )
+                }
+                composable(MULTIVIEW_ROUTE) {
+                    val decoyNow = LocalDecoyMode.current
+                    val all by remember { container.database.mediaItemDao().observeAll() }.collectAsStateWithLifecycle(emptyList())
+                    val videos = remember(all, decoyNow) {
+                        if (decoyNow) emptyList() else all.filter { it.mimeType?.startsWith("audio") != true }
+                    }
+                    app.universalmedia.feature.player.GridPlayerScreen(
+                        videos = videos,
+                        onClose = { navController.popBackStack() },
                     )
                 }
                 composable(CAMERA_ROUTE) {
