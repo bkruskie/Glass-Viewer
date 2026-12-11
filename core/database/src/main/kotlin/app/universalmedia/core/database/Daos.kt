@@ -97,7 +97,8 @@ interface MediaItemDao {
     fun observeAll(): Flow<List<MediaItemEntity>>
 
     @Query(
-        "SELECT * FROM media_items WHERE title LIKE '%' || :query || '%' ORDER BY addedAt DESC",
+        "SELECT * FROM media_items WHERE title LIKE '%' || :query || '%' " +
+            "OR tags LIKE '%' || :query || '%' OR note LIKE '%' || :query || '%' ORDER BY addedAt DESC",
     )
     fun search(query: String): Flow<List<MediaItemEntity>>
 
@@ -149,7 +150,32 @@ interface MediaItemDao {
     @Query("UPDATE media_items SET playbackPositionMs = :positionMs, lastPlayedAt = :playedAt WHERE id = :id")
     suspend fun updatePlayback(id: Long, positionMs: Long, playedAt: Long)
 
+    @Query("UPDATE media_items SET tags = :tags WHERE id = :id")
+    suspend fun setTags(id: Long, tags: String?)
+
+    @Query("UPDATE media_items SET note = :note WHERE id = :id")
+    suspend fun setNote(id: Long, note: String?)
+
+    @Query("UPDATE media_items SET coverPath = :coverPath WHERE id = :id")
+    suspend fun setCover(id: Long, coverPath: String?)
+
+    /** Biggest files first, for freeing up space. */
+    @Query("SELECT * FROM media_items ORDER BY sizeBytes DESC LIMIT :limit")
+    suspend fun largest(limit: Int): List<MediaItemEntity>
+
     @Query("DELETE FROM media_items WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface VideoBookmarkDao {
+    @Query("SELECT * FROM video_bookmarks WHERE mediaId = :mediaId ORDER BY positionMs")
+    fun observeFor(mediaId: Long): Flow<List<VideoBookmarkEntity>>
+
+    @Insert
+    suspend fun add(bookmark: VideoBookmarkEntity): Long
+
+    @Query("DELETE FROM video_bookmarks WHERE id = :id")
     suspend fun delete(id: Long)
 }
 

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.DropdownMenu
@@ -118,6 +119,8 @@ fun LibraryScreen(
     var openPlaylist by remember { mutableStateOf<app.universalmedia.core.database.PlaylistSummary?>(null) }
     var addingToPlaylist by remember { mutableStateOf<MediaItemEntity?>(null) }
     var detailsFor by remember { mutableStateOf<MediaItemEntity?>(null) }
+    var tagsFor by remember { mutableStateOf<MediaItemEntity?>(null) }
+    var cleaning by remember { mutableStateOf(false) }
     var converting by remember { mutableStateOf(false) }
     var foldering by remember { mutableStateOf<MediaItemEntity?>(null) }
     var folderMenu by remember { mutableStateOf<String?>(null) }
@@ -160,6 +163,7 @@ fun LibraryScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { cleaning = true }) { Icon(Icons.Rounded.CleaningServices, contentDescription = "Free up space") }
                     IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -297,6 +301,7 @@ fun LibraryScreen(
                             onDelete = { deleting = item },
                             onAddToPlaylist = { addingToPlaylist = item },
                             onDetails = { detailsFor = item },
+                            onTags = { tagsFor = item },
                             onFolder = { foldering = item },
                             onCopy = { exporting = item to false; treePicker.launch(null) },
                             onMove = { exporting = item to true; treePicker.launch(null) },
@@ -330,6 +335,16 @@ fun LibraryScreen(
     }
     if (converting) ConvertSheet(viewModel, onDismiss = { converting = false })
     detailsFor?.let { item -> DetailsDialog(item, viewModel, onDismiss = { detailsFor = null }) }
+    tagsFor?.let { item ->
+        TagsNoteDialog(item, onSave = { tags, note -> viewModel.setTagsAndNote(item, tags, note) }, onDismiss = { tagsFor = null })
+    }
+    if (cleaning) {
+        StorageCleanerSheet(
+            viewModel = viewModel,
+            onDeleteFiles = { items -> items.forEach { viewModel.deleteFile(it) } },
+            onDismiss = { cleaning = false },
+        )
+    }
     addingToPlaylist?.let { item -> AddToPlaylistSheet(item, viewModel, onDismiss = { addingToPlaylist = null }) }
     openPlaylist?.let { p ->
         PlaylistSheet(
@@ -417,6 +432,7 @@ private fun MediaRow(
     onDelete: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onDetails: () -> Unit,
+    onTags: () -> Unit,
     onFolder: () -> Unit,
     onCopy: () -> Unit,
     onMove: () -> Unit,
@@ -459,6 +475,7 @@ private fun MediaRow(
                 DropdownMenuItem(text = { Text("Add to playlist…") }, onClick = { menu = false; onAddToPlaylist() })
                 DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; onRename() })
                 DropdownMenuItem(text = { Text("Details") }, onClick = { menu = false; onDetails() })
+                DropdownMenuItem(text = { Text(if (item.tags == null && item.note == null) "Add tags or note…" else "Edit tags & note…") }, onClick = { menu = false; onTags() })
                 DropdownMenuItem(text = { Text(if (item.folder == null) "Put in folder…" else "Change folder…") }, onClick = { menu = false; onFolder() })
                 onConvert?.let { convert ->
                     DropdownMenuItem(text = { Text("Convert to MP4…") }, onClick = { menu = false; convert() })

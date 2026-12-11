@@ -57,6 +57,8 @@ When a video can't be saved — protected by DRM, or behind a sign-in or paywall
 - ⋮ on any item: **Add to playlist**, Rename, **Details** (resolution, codecs, bitrate, where it's saved), Share, Open with…, Remove from library (file stays), **Delete from phone** (asks first).
 - **Folders:** ⋮ › *Put in folder…* sorts items into your own folders (chips above the list; tap a selected folder chip to rename or remove it). *Copy / Move to phone folder…* puts the actual file anywhere on the phone or SD card.
 - **Playlists** chip: create playlists, reorder, Play all or Shuffle. **Play all** plays whatever list you are looking at.
+- **Tags & note:** ⋮ › *Add tags or note* labels a video your own way; search includes tags and notes.
+- **Free up space:** the broom icon in the Library lists your biggest files, marks which you've watched, and removes the ones you tick in one step.
 - **Shorts** chip: your short videos, one per screen. Swipe up for the next, down for the previous; each one loops, tap to pause. The timer button sets what counts as a short (30 s up to 15 min; 2 min to start), **Shuffle** mixes the order, and the expand button opens the rest in the full player.
 
 ## Connect: TVs

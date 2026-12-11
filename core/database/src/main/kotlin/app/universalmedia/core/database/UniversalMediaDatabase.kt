@@ -15,8 +15,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MediaItemEntity::class,
         PlaylistEntity::class,
         PlaylistItemEntity::class,
+        VideoBookmarkEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class UniversalMediaDatabase : RoomDatabase() {
@@ -25,6 +26,7 @@ abstract class UniversalMediaDatabase : RoomDatabase() {
     abstract fun downloadDao(): DownloadDao
     abstract fun mediaItemDao(): MediaItemDao
     abstract fun playlistDao(): PlaylistDao
+    abstract fun videoBookmarkDao(): VideoBookmarkDao
 
     companion object {
         private const val NAME = "universal_media.db"
@@ -62,10 +64,26 @@ abstract class UniversalMediaDatabase : RoomDatabase() {
             }
         }
 
+        /** v6: tags, note and custom cover on media items; in-video bookmarks. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE media_items ADD COLUMN tags TEXT")
+                db.execSQL("ALTER TABLE media_items ADD COLUMN note TEXT")
+                db.execSQL("ALTER TABLE media_items ADD COLUMN coverPath TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS video_bookmarks (" +
+                        "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, mediaId INTEGER NOT NULL, " +
+                        "positionMs INTEGER NOT NULL, label TEXT, createdAt INTEGER NOT NULL, " +
+                        "FOREIGN KEY(mediaId) REFERENCES media_items(id) ON DELETE CASCADE)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_video_bookmarks_mediaId ON video_bookmarks(mediaId)")
+            }
+        }
+
         fun create(context: Context): UniversalMediaDatabase =
             Room.databaseBuilder(context.applicationContext, UniversalMediaDatabase::class.java, NAME)
                 // Every schema change ships an explicit Migration; never destructive.
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
 
         fun inMemory(context: Context): UniversalMediaDatabase =

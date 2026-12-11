@@ -82,6 +82,34 @@ data class MediaItemEntity(
     // ---- v4 ----
     /** Preview image (JPEG in app storage): a frame of the video or the song's cover art. */
     val thumbnailPath: String? = null,
+    // ---- v6 ----
+    /** Comma-separated labels the user added, for grouping and search. */
+    val tags: String? = null,
+    /** A free-text note the user added. */
+    val note: String? = null,
+    /** A cover picture the user chose (a frame), overriding the auto thumbnail. */
+    val coverPath: String? = null,
+)
+
+/** A saved moment inside a video, to jump back to. */
+@Entity(
+    tableName = "video_bookmarks",
+    foreignKeys = [
+        ForeignKey(
+            entity = MediaItemEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["mediaId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("mediaId")],
+)
+data class VideoBookmarkEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val mediaId: Long,
+    val positionMs: Long,
+    val label: String? = null,
+    val createdAt: Long,
 )
 
 @Entity(tableName = "playlists")

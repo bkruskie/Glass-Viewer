@@ -421,6 +421,16 @@ class LibraryViewModel(
 
     fun consumeMessage() { _message.value = null }
 
+    fun setTagsAndNote(item: MediaItemEntity, tags: String?, note: String?) {
+        viewModelScope.launch {
+            dao.setTags(item.id, tags?.trim()?.takeIf { it.isNotEmpty() })
+            dao.setNote(item.id, note?.trim()?.takeIf { it.isNotEmpty() })
+        }
+    }
+
+    /** Biggest files, for the storage cleaner. */
+    suspend fun largest(limit: Int = 50): List<MediaItemEntity> = dao.largest(limit)
+
     fun rename(item: MediaItemEntity, title: String) {
         val clean = title.trim()
         if (clean.isEmpty() || clean == item.title) return
