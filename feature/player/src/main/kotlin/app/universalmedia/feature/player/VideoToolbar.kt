@@ -22,6 +22,8 @@ import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.FitScreen
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
@@ -87,8 +89,11 @@ internal fun VideoToolbar(
     playback: PlaybackManager,
     view: PlayerView?,
     gestures: VideoGestures?,
+    mediaItemDao: app.universalmedia.core.database.MediaItemDao,
+    libraryItemId: Long?,
     modifier: Modifier = Modifier,
     onRotateScreen: () -> Unit = {},
+    onAddBookmark: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -194,6 +199,29 @@ internal fun VideoToolbar(
                 tint = if (loop) accent else white,
             )
         }
+        if (libraryItemId != null) {
+            IconButton(onClick = onAddBookmark) {
+                Icon(Icons.Rounded.BookmarkAdd, contentDescription = "Bookmark this moment", tint = white)
+            }
+            IconButton(onClick = {
+                val surface = view?.videoSurfaceView as? TextureView
+                val bitmap = surface?.bitmap?.let { b ->
+                    val degrees = gestures?.rotation ?: 0
+                    if (degrees == 0) b
+                    else Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(degrees.toFloat()) }, true)
+                }
+                if (bitmap == null) {
+                    Toast.makeText(context, "No picture to use yet", Toast.LENGTH_SHORT).show()
+                } else {
+                    scope.launch {
+                        val ok = withContext(Dispatchers.IO) { saveCover(context, bitmap, libraryItemId, mediaItemDao) }
+                        Toast.makeText(context, if (ok) "Cover set" else "Couldn't set the cover", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }) {
+                Icon(Icons.Rounded.Image, contentDescription = "Use this frame as the cover", tint = white)
+            }
+        }
         IconButton(onClick = {
             val surface = view?.videoSurfaceView as? TextureView
             // Save the frame the way it's shown, turned if the picture is turned.
@@ -215,6 +243,22 @@ internal fun VideoToolbar(
             Icon(Icons.Rounded.PhotoCamera, contentDescription = "Save this frame as a photo", tint = white)
         }
     }
+}
+
+/** Saves a frame as this item's cover, inside the app (private), and points the item at it. */
+private suspend fun saveCover(
+    context: Context,
+    bitmap: Bitmap,
+    libraryItemId: Long,
+    mediaItemDao: app.universalmedia.core.database.MediaItemDao,
+): Boolean = try {
+    val dir = java.io.File(context.filesDir, "covers").apply { mkdirs() }
+    val file = java.io.File(dir, "$libraryItemId.jpg")
+    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+    mediaItemDao.setCover(libraryItemId, file.absolutePath)
+    true
+} catch (e: Exception) {
+    false
 }
 
 /** Saves a frame to Pictures/Universal Media (or the app's Pictures folder on Android 8–9). */

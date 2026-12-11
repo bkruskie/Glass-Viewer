@@ -345,6 +345,7 @@ fun UniversalMediaRoot(
                     PlayerScreen(
                         playback = playback,
                         mediaItemDao = container.database.mediaItemDao(),
+                        videoBookmarkDao = container.database.videoBookmarkDao(),
                         fullscreen = playerFullscreen,
                         inPictureInPicture = inPictureInPicture,
                         onFullscreenChange = { playerFullscreen = it },

@@ -179,7 +179,7 @@ internal fun PlaylistSheet(
                             .padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MediaThumbnail(m.thumbnailPath, m.mimeType?.startsWith("audio") == true, Modifier.size(width = 64.dp, height = 36.dp))
+                        MediaThumbnail(app.universalmedia.core.database.picturePath(m), m.mimeType?.startsWith("audio") == true, Modifier.size(width = 64.dp, height = 36.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(m.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         IconButton(onClick = { viewModel.reorder(playlist.id, items.move(index, index - 1)) }, enabled = index > 0) {

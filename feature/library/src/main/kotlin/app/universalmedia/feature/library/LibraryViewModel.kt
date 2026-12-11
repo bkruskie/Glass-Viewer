@@ -510,7 +510,9 @@ class LibraryViewModel(
     }
 
     private suspend fun forget(item: MediaItemEntity, note: String) {
-        item.thumbnailPath?.takeIf { it.isNotEmpty() }?.let { path -> withContext(Dispatchers.IO) { runCatching { java.io.File(path).delete() } } }
+        listOfNotNull(item.thumbnailPath, item.coverPath).filter { it.isNotEmpty() }.forEach { path ->
+            withContext(Dispatchers.IO) { runCatching { java.io.File(path).delete() } }
+        }
         dao.delete(item.id)
         _message.value = note
     }

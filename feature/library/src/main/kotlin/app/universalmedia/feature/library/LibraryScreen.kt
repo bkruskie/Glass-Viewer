@@ -449,7 +449,7 @@ private fun MediaRow(
             .padding(start = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        MediaThumbnail(item.thumbnailPath, isAudio, Modifier.size(width = 96.dp, height = 54.dp))
+        MediaThumbnail(app.universalmedia.core.database.picturePath(item), isAudio, Modifier.size(width = 96.dp, height = 54.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(item.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)

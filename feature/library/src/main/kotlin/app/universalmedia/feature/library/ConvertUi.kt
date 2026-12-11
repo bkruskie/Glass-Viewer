@@ -125,7 +125,7 @@ private fun ConvertRow(item: MediaItemEntity, queue: Mp4Converter.Queue, checked
             "done" -> Icon(Icons.Rounded.CheckCircle, contentDescription = "Converted", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(12.dp))
             else -> Spacer(Modifier.size(48.dp))
         }
-        MediaThumbnail(item.thumbnailPath, false, Modifier.size(width = 80.dp, height = 45.dp))
+        MediaThumbnail(app.universalmedia.core.database.picturePath(item), false, Modifier.size(width = 80.dp, height = 45.dp))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(item.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)

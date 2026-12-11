@@ -240,8 +240,9 @@ private fun ShortPage(item: MediaItemEntity, player: ExoPlayer?) {
             },
     ) {
         // The preview picture shows while a page is sliding in, before its video starts.
-        val thumb = remember(item.thumbnailPath) {
-            item.thumbnailPath?.let { runCatching { BitmapFactory.decodeFile(it)?.asImageBitmap() }.getOrNull() }
+        val pic = app.universalmedia.core.database.picturePath(item)
+        val thumb = remember(pic) {
+            pic?.let { runCatching { BitmapFactory.decodeFile(it)?.asImageBitmap() }.getOrNull() }
         }
         if (thumb != null) {
             Image(thumb, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())

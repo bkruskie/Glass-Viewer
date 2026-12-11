@@ -89,6 +89,7 @@ import kotlinx.coroutines.delay
 fun PlayerScreen(
     playback: PlaybackManager,
     mediaItemDao: MediaItemDao,
+    videoBookmarkDao: app.universalmedia.core.database.VideoBookmarkDao,
     fullscreen: Boolean,
     inPictureInPicture: Boolean,
     onFullscreenChange: (Boolean) -> Unit,
@@ -96,6 +97,11 @@ fun PlayerScreen(
     onCast: (PlayRequest) -> Unit = {},
 ) {
     val current by playback.current.collectAsStateWithLifecycle()
+    val libraryItemId = current?.libraryItemId
+    val bookmarks by remember(libraryItemId) {
+        if (libraryItemId != null) videoBookmarkDao.observeFor(libraryItemId) else kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(emptyList())
+    val bookmarkScope = rememberCoroutineScope()
     val problem by playback.problem.collectAsStateWithLifecycle()
     val queue by playback.queue.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -357,12 +363,34 @@ private fun VideoSurface(
         if (showControls && controlsVisible) {
             val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
             VideoToolbar(
-                playback, playerView, gestures, Modifier.align(Alignment.TopEnd),
+                playback, playerView, gestures,
+                mediaItemDao = mediaItemDao,
+                libraryItemId = libraryItemId,
+                modifier = Modifier.align(Alignment.TopEnd),
                 onRotateScreen = {
                     PlayerOrientation.toggle(currentlyLandscape = landscape)
                     if (!fullscreen) onFullscreenChange(true)
                 },
+                onAddBookmark = {
+                    val id = libraryItemId ?: return@VideoToolbar
+                    val pos = playback.player.currentPosition
+                    bookmarkScope.launch {
+                        videoBookmarkDao.add(
+                            app.universalmedia.core.database.VideoBookmarkEntity(
+                                mediaId = id, positionMs = pos, createdAt = System.currentTimeMillis(),
+                            ),
+                        )
+                    }
+                },
             )
+            if (bookmarks.isNotEmpty()) {
+                BookmarksBar(
+                    bookmarks = bookmarks,
+                    onSeek = { playback.player.seekTo(it) },
+                    onDelete = { id -> bookmarkScope.launch { videoBookmarkDao.delete(id) } },
+                    modifier = Modifier.align(Alignment.BottomStart),
+                )
+            }
         }
         indicator?.let {
             Text(

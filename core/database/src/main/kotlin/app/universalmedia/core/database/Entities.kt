@@ -151,3 +151,6 @@ data class PlaylistSummary(
     val count: Int,
     val cover: String?,
 )
+
+/** The picture to show for an item: the cover the user chose, else the auto thumbnail. */
+fun picturePath(item: MediaItemEntity): String? = item.coverPath ?: item.thumbnailPath
