@@ -367,6 +367,17 @@ fun UniversalMediaRoot(
                                 ).show()
                             }
                         },
+                        onSaveGif = { uri, title, a, b ->
+                            android.widget.Toast.makeText(context, "Making a GIF…", android.widget.Toast.LENGTH_SHORT).show()
+                            scope.launch {
+                                val r = container.gifMaker.make(android.net.Uri.parse(uri), title, a, b)
+                                android.widget.Toast.makeText(
+                                    context,
+                                    if (r.isSuccess) "GIF saved to your library" else "Couldn't make the GIF",
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        },
                     )
                 }
                 composable(TopDestination.LIBRARY.route) {

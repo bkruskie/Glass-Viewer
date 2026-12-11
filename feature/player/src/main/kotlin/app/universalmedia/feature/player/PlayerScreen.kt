@@ -98,6 +98,7 @@ fun PlayerScreen(
     onOpenLibrary: () -> Unit,
     onCast: (PlayRequest) -> Unit = {},
     onSaveClip: (uri: String, title: String, startMs: Long, endMs: Long) -> Unit = { _, _, _, _ -> },
+    onSaveGif: (uri: String, title: String, startMs: Long, endMs: Long) -> Unit = { _, _, _, _ -> },
 ) {
     val current by playback.current.collectAsStateWithLifecycle()
     val problem by playback.problem.collectAsStateWithLifecycle()
@@ -173,6 +174,7 @@ fun PlayerScreen(
             mediaItemDao = mediaItemDao,
             videoBookmarkDao = videoBookmarkDao,
             onSaveClip = onSaveClip,
+            onSaveGif = onSaveGif,
             showControls = !inPictureInPicture,
             fullscreen = true,
             onFullscreenChange = onFullscreenChange,
@@ -216,6 +218,7 @@ fun PlayerScreen(
                     mediaItemDao = mediaItemDao,
                     videoBookmarkDao = videoBookmarkDao,
                     onSaveClip = onSaveClip,
+                    onSaveGif = onSaveGif,
                     showControls = true,
                     fullscreen = false,
                     onFullscreenChange = onFullscreenChange,
@@ -310,6 +313,7 @@ private fun VideoSurface(
     mediaItemDao: MediaItemDao,
     videoBookmarkDao: app.universalmedia.core.database.VideoBookmarkDao,
     onSaveClip: (uri: String, title: String, startMs: Long, endMs: Long) -> Unit,
+    onSaveGif: (uri: String, title: String, startMs: Long, endMs: Long) -> Unit,
     showControls: Boolean,
     fullscreen: Boolean,
     onFullscreenChange: (Boolean) -> Unit,
@@ -422,6 +426,10 @@ private fun VideoSurface(
                 onSaveClip = if (abState == 2) ({
                     val a = abA; val b = abB; val req = currentReq
                     if (a != null && b != null && req != null) onSaveClip(req.uri, req.title, a, b)
+                }) else null,
+                onSaveGif = if (abState == 2) ({
+                    val a = abA; val b = abB; val req = currentReq
+                    if (a != null && b != null && req != null) onSaveGif(req.uri, req.title, a, b)
                 }) else null,
             )
             if (bookmarks.isNotEmpty()) {

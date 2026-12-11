@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.Gif
 import androidx.compose.material.icons.rounded.Crop
 import androidx.compose.material.icons.rounded.FitScreen
 import androidx.compose.material.icons.rounded.BookmarkAdd
@@ -98,6 +99,7 @@ internal fun VideoToolbar(
     onAddBookmark: () -> Unit = {},
     onAbClick: () -> Unit = {},
     onSaveClip: (() -> Unit)? = null,
+    onSaveGif: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -221,6 +223,11 @@ internal fun VideoToolbar(
         if (onSaveClip != null) {
             IconButton(onClick = onSaveClip) {
                 Icon(Icons.Rounded.ContentCut, contentDescription = "Save the A–B section as a new clip", tint = accent)
+            }
+        }
+        if (onSaveGif != null) {
+            IconButton(onClick = onSaveGif) {
+                Icon(Icons.Rounded.Gif, contentDescription = "Make a GIF of the A–B section", tint = accent)
             }
         }
         if (libraryItemId != null) {
