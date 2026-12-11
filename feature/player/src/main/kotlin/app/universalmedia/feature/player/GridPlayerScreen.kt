@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -64,7 +63,7 @@ fun GridPlayerScreen(
     videos: List<MediaItemEntity>,
     onClose: () -> Unit,
 ) {
-    BackHandler(onClose)
+    BackHandler(onBack = onClose)
     var chosen by remember { mutableStateOf<List<MediaItemEntity>?>(null) }
     val picked = chosen
     if (picked == null) {
