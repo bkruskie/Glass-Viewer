@@ -98,11 +98,6 @@ fun PlayerScreen(
     onCast: (PlayRequest) -> Unit = {},
 ) {
     val current by playback.current.collectAsStateWithLifecycle()
-    val libraryItemId = current?.libraryItemId
-    val bookmarks by remember(libraryItemId) {
-        if (libraryItemId != null) videoBookmarkDao.observeFor(libraryItemId) else kotlinx.coroutines.flow.flowOf(emptyList())
-    }.collectAsStateWithLifecycle(emptyList())
-    val bookmarkScope = rememberCoroutineScope()
     val problem by playback.problem.collectAsStateWithLifecycle()
     val queue by playback.queue.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -173,6 +168,8 @@ fun PlayerScreen(
     if (current != null && (fullscreen || inPictureInPicture)) {
         VideoSurface(
             playback = playback,
+            mediaItemDao = mediaItemDao,
+            videoBookmarkDao = videoBookmarkDao,
             showControls = !inPictureInPicture,
             fullscreen = true,
             onFullscreenChange = onFullscreenChange,
@@ -213,6 +210,8 @@ fun PlayerScreen(
             if (playing != null) {
                 VideoSurface(
                     playback = playback,
+                    mediaItemDao = mediaItemDao,
+                    videoBookmarkDao = videoBookmarkDao,
                     showControls = true,
                     fullscreen = false,
                     onFullscreenChange = onFullscreenChange,
@@ -304,12 +303,20 @@ fun PlayerScreen(
 @Composable
 private fun VideoSurface(
     playback: PlaybackManager,
+    mediaItemDao: MediaItemDao,
+    videoBookmarkDao: app.universalmedia.core.database.VideoBookmarkDao,
     showControls: Boolean,
     fullscreen: Boolean,
     onFullscreenChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val currentReq by playback.current.collectAsStateWithLifecycle()
+    val libraryItemId = currentReq?.libraryItemId
+    val bookmarks by remember(libraryItemId) {
+        if (libraryItemId != null) videoBookmarkDao.observeFor(libraryItemId) else kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(emptyList())
+    val bookmarkScope = rememberCoroutineScope()
     var controlsVisible by remember { mutableStateOf(true) }
     var indicator by remember { mutableStateOf<String?>(null) }
     var indicatorTick by remember { mutableIntStateOf(0) }
