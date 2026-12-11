@@ -318,6 +318,19 @@ private fun VideoSurface(
         if (libraryItemId != null) videoBookmarkDao.observeFor(libraryItemId) else kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(emptyList())
     val bookmarkScope = rememberCoroutineScope()
+    var abA by remember(libraryItemId) { mutableStateOf<Long?>(null) }
+    var abB by remember(libraryItemId) { mutableStateOf<Long?>(null) }
+    val abState = when { abA != null && abB != null -> 2; abA != null -> 1; else -> 0 }
+    // While A and B are both set, jump back to A whenever playback passes B.
+    LaunchedEffect(abA, abB) {
+        val a = abA; val b = abB
+        if (a != null && b != null) {
+            while (true) {
+                if (playback.player.currentPosition >= b) playback.player.seekTo(a)
+                delay(200)
+            }
+        }
+    }
     var controlsVisible by remember { mutableStateOf(true) }
     var indicator by remember { mutableStateOf<String?>(null) }
     var indicatorTick by remember { mutableIntStateOf(0) }
@@ -375,6 +388,7 @@ private fun VideoSurface(
                 playback, playerView, gestures,
                 mediaItemDao = mediaItemDao,
                 libraryItemId = libraryItemId,
+                abState = abState,
                 modifier = Modifier.align(Alignment.TopEnd),
                 onRotateScreen = {
                     PlayerOrientation.toggle(currentlyLandscape = landscape)
@@ -389,6 +403,16 @@ private fun VideoSurface(
                                 mediaId = id, positionMs = pos, createdAt = System.currentTimeMillis(),
                             ),
                         )
+                    }
+                },
+                onAbClick = {
+                    when (abState) {
+                        0 -> abA = playback.player.currentPosition
+                        1 -> {
+                            val pos = playback.player.currentPosition
+                            if (pos > (abA ?: 0)) abB = pos else abA = pos
+                        }
+                        else -> { abA = null; abB = null }
                     }
                 },
             )

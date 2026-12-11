@@ -46,6 +46,7 @@ When a video can't be saved — protected by DRM, or behind a sign-in or paywall
 - Toolbar: speed from **0.1× (super slow motion)** to 4×, frame-by-frame step, fit / fill / stretch, loop, and **snapshot** (saves the current frame to Pictures).
 - **Subtitles:** the subtitle button adds a .srt, .vtt, .ass or .ttml file; switch subtitles and audio tracks with the CC and settings buttons.
 - **Bookmark this moment** (ribbon icon): saves the current spot; saved moments appear as time chips along the bottom — tap one to jump there, long-press to remove.
+- **A/B repeat** (A↔B icon): tap once to mark the start, again to mark the end — the player loops that section. Tap a third time to clear. Great with slow-motion for studying a move.
 - **Use this frame as the cover** (picture icon): makes the current frame the video's cover, in the Library and on TV tiles.
 - **Rotate screen** button: switch between landscape and portrait whatever shape the video is (goes fullscreen; leaving fullscreen goes back to normal). **Turn picture** button: turns the video 90° at a time, for clips recorded sideways; snapshots are saved the way they're shown.
 - Turn the phone sideways for fullscreen and upright again to leave it (uses the phone's motion sensor, so it works even with auto-rotate off); picture-in-picture when you leave the app.

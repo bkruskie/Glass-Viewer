@@ -91,9 +91,11 @@ internal fun VideoToolbar(
     gestures: VideoGestures?,
     mediaItemDao: app.universalmedia.core.database.MediaItemDao,
     libraryItemId: Long?,
+    abState: Int = 0,
     modifier: Modifier = Modifier,
     onRotateScreen: () -> Unit = {},
     onAddBookmark: () -> Unit = {},
+    onAbClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -198,6 +200,21 @@ internal fun VideoToolbar(
                 contentDescription = if (loop) "Loop on" else "Loop off",
                 tint = if (loop) accent else white,
             )
+        }
+        // A/B repeat: tap to set A, tap to set B (loops between them), tap to clear.
+        IconButton(onClick = onAbClick) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Rounded.Repeat,
+                    contentDescription = when (abState) { 1 -> "Set point B"; 2 -> "Clear A-B repeat"; else -> "Set point A" },
+                    tint = if (abState > 0) accent else white,
+                )
+                Text(
+                    when (abState) { 1 -> "A"; 2 -> "AB"; else -> "" },
+                    color = if (abState > 0) accent else white,
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
         }
         if (libraryItemId != null) {
             IconButton(onClick = onAddBookmark) {
