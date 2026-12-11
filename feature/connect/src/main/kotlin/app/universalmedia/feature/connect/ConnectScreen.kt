@@ -206,6 +206,7 @@ fun ConnectScreen(
             SectionHeader("More ways")
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 LibraryShareCard(libraryShare, mediaItemDao, converter)
+                ScreenRecordCard()
                 TransferCard(transfer)
                 moreWays.forEach { card ->
                     FeatureCard(card.icon, card.title, card.subtitle, onClick = { openInfo = card.key })

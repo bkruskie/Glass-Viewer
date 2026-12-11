@@ -13,5 +13,9 @@
             android:name="app.universalmedia.media.mirror.MirrorService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection|microphone" />
+        <service
+            android:name="app.universalmedia.media.mirror.ScreenRecorderService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|microphone" />
     </application>
 </manifest>

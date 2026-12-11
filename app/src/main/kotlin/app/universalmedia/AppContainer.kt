@@ -32,6 +32,7 @@ import okhttp3.OkHttpClient
  * created lazily and lives for the process.
  */
 class AppContainer(private val application: Application) {
+    val appContext: android.content.Context = application.applicationContext
 
     val database: UniversalMediaDatabase by lazy { UniversalMediaDatabase.create(application) }
 
@@ -214,6 +215,30 @@ class UniversalMediaApp : Application(), DownloadEnvironmentProvider, PlaybackHo
                     app.universalmedia.media.download.Mp4Converter.needsAutoConversion(it) && attempted.add(it.id)
                 }
                 if (fresh.isNotEmpty()) container.mp4Converter.enqueue(fresh)
+            }
+        }
+        // Index screen recordings once they finish, into the private library.
+        container.appScope.launch {
+            app.universalmedia.media.mirror.ScreenRecordState.status.collect { st ->
+                if (st is app.universalmedia.media.mirror.ScreenRecordStatus.Finished) {
+                    runCatching {
+                        val ctx = container.appContext
+                        val uri = android.net.Uri.parse(st.uri)
+                        val now = System.currentTimeMillis()
+                        val size = ctx.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }
+                        val thumb = app.universalmedia.media.download.Thumbnails.create(ctx, uri, "scr-" + now, false)
+                        container.database.mediaItemDao().insertAll(
+                            listOf(
+                                app.universalmedia.core.database.MediaItemEntity(
+                                    uri = st.uri, title = st.title, mimeType = "video/mp4",
+                                    sizeBytes = size, durationMs = null, addedAt = now, folder = "Screen recordings",
+                                    thumbnailPath = thumb,
+                                ),
+                            ),
+                        )
+                    }
+                    app.universalmedia.media.mirror.ScreenRecordState.consumeFinished()
+                }
             }
         }
     }

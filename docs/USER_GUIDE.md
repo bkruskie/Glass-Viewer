@@ -95,6 +95,10 @@ While something plays on the TV, a small remote sits above the bottom bar on eve
 - **Smart View / Screen cast:** your phone's own built-in mirroring (Samsung, Pixel and others); the app just opens it for you, and you pick the TV there. Works with most Samsung and Miracast TVs.
 - **HDMI:** a USB-C to HDMI adapter works on phones that support video output.
 
+## Connect: record your screen
+
+Connect › **More ways** › **Record screen** saves a recording of your phone's screen straight into the private library (a **Screen recordings** folder), never the camera roll. Turn on **Record microphone** first if you want your voice in it. A notification shows while recording, with a **Stop** button. Apps that protect their video (most paid streaming) record as a black screen — that's Android's copy protection, which the app doesn't try to get around.
+
 ## Connect: Wi-Fi transfer
 
 1. Connect › **Send to a computer or phone** › **Start sharing**.
