@@ -79,6 +79,7 @@ import app.universalmedia.core.ui.components.SectionHeader
 import app.universalmedia.media.playback.PlayRequest
 import app.universalmedia.media.playback.PlaybackManager
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Built-in player: every format Media3 supports (MP4, WebM, MKV, HLS, DASH, audio),
