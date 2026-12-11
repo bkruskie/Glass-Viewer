@@ -77,6 +77,7 @@ class AppContainer(private val application: Application) {
 
     /** Re-packages saved .ts streams as .mp4 (TVs can then pause and skip). */
     val mp4Converter: app.universalmedia.media.download.Mp4Converter by lazy { app.universalmedia.media.download.Mp4Converter(downloadEnvironment) }
+    val mediaEditor: app.universalmedia.media.download.MediaEditor by lazy { app.universalmedia.media.download.MediaEditor(downloadEnvironment) }
 
     /** Player HTTP: adds the in-app browser's cookies so signed-in videos play. */
     private val playerHttpClient: OkHttpClient by lazy {

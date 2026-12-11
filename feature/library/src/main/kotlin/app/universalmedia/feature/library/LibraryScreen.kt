@@ -90,6 +90,7 @@ fun LibraryScreen(
     onOpenShorts: () -> Unit = {},
     onOpenCamera: () -> Unit = {},
     onOpenMultiView: () -> Unit = {},
+    onCompressShare: (MediaItemEntity) -> Unit = {},
 ) {
     val realState by viewModel.uiState.collectAsStateWithLifecycle()
     // Opened with the decoy PIN: show nothing, so the library looks empty.
@@ -312,6 +313,7 @@ fun LibraryScreen(
                             onCopy = { exporting = item to false; treePicker.launch(null) },
                             onMove = { exporting = item to true; treePicker.launch(null) },
                             onConvert = if (viewModel.canConvert(item)) ({ converting = true }) else null,
+                            onCompressShare = if (item.mimeType?.startsWith("video") == true) ({ onCompressShare(item) }) else null,
                         )
                     }
                 }
@@ -443,6 +445,7 @@ private fun MediaRow(
     onCopy: () -> Unit,
     onMove: () -> Unit,
     onConvert: (() -> Unit)? = null,
+    onCompressShare: (() -> Unit)? = null,
 ) {
     val isAudio = item.mimeType?.startsWith("audio") == true
     var menu by remember { mutableStateOf(false) }
@@ -489,6 +492,9 @@ private fun MediaRow(
                 DropdownMenuItem(text = { Text("Copy to phone folder…") }, onClick = { menu = false; onCopy() })
                 DropdownMenuItem(text = { Text("Move to phone folder…") }, onClick = { menu = false; onMove() })
                 DropdownMenuItem(text = { Text("Share") }, onClick = { menu = false; onShare() })
+                if (onCompressShare != null) {
+                    DropdownMenuItem(text = { Text("Make smaller copy to share…") }, onClick = { menu = false; onCompressShare() })
+                }
                 DropdownMenuItem(text = { Text("Open with…") }, onClick = { menu = false; onOpen() })
                 DropdownMenuItem(text = { Text("Remove from library") }, onClick = { menu = false; onRemove() })
                 DropdownMenuItem(

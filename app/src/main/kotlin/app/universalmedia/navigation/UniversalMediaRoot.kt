@@ -356,6 +356,17 @@ fun UniversalMediaRoot(
                             pendingCast = CastItem(request.title, request.uri, request.mimeType)
                             navController.navigateTopLevel(TopDestination.CONNECT.route)
                         },
+                        onSaveClip = { uri, title, a, b ->
+                            android.widget.Toast.makeText(context, "Saving clip…", android.widget.Toast.LENGTH_SHORT).show()
+                            scope.launch {
+                                val r = container.mediaEditor.clip(android.net.Uri.parse(uri), title, a, b)
+                                android.widget.Toast.makeText(
+                                    context,
+                                    if (r.isSuccess) "Clip saved to your library" else "Couldn't save the clip",
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        },
                     )
                 }
                 composable(TopDestination.LIBRARY.route) {
@@ -400,6 +411,25 @@ fun UniversalMediaRoot(
                         onOpenMultiView = {
                             playback.player.pause()
                             navController.navigate(MULTIVIEW_ROUTE) { launchSingleTop = true }
+                        },
+                        onCompressShare = { item ->
+                            android.widget.Toast.makeText(context, "Making a smaller copy…", android.widget.Toast.LENGTH_SHORT).show()
+                            scope.launch {
+                                val r = container.mediaEditor.compress(android.net.Uri.parse(item.uri), item.title)
+                                r.onSuccess { uri ->
+                                    val share = android.content.Intent(android.content.Intent.ACTION_SEND)
+                                        .setType("video/mp4")
+                                        .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                        .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent.createChooser(share, "Share").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                }.onFailure {
+                                    android.widget.Toast.makeText(context, "Couldn't make a smaller copy", android.widget.Toast.LENGTH_SHORT).show()
+                                }
+                            }
                         },
                     )
                 }

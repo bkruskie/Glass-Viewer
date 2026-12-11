@@ -46,6 +46,7 @@ When a video can't be saved — protected by DRM, or behind a sign-in or paywall
 - Toolbar: speed from **0.1× (super slow motion)** to 4×, frame-by-frame step, fit / fill / stretch, loop, and **snapshot** (saves the current frame to Pictures).
 - **Subtitles:** the subtitle button adds a .srt, .vtt, .ass or .ttml file; switch subtitles and audio tracks with the CC and settings buttons.
 - **Bookmark this moment** (ribbon icon): saves the current spot; saved moments appear as time chips along the bottom — tap one to jump there, long-press to remove.
+- **Save a clip:** set an A–B section (above), then tap the scissors to save just that part as a new video in your library — same quality, nothing re-compressed.
 - **A/B repeat** (A↔B icon): tap once to mark the start, again to mark the end — the player loops that section. Tap a third time to clear. Great with slow-motion for studying a move.
 - **Use this frame as the cover** (picture icon): makes the current frame the video's cover, in the Library and on TV tiles.
 - **Rotate screen** button: switch between landscape and portrait whatever shape the video is (goes fullscreen; leaving fullscreen goes back to normal). **Turn picture** button: turns the video 90° at a time, for clips recorded sideways; snapshots are saved the way they're shown.
@@ -58,6 +59,7 @@ When a video can't be saved — protected by DRM, or behind a sign-in or paywall
 
 - Everything you download, plus files you add with **Add files**. Search, filter (video, audio, favorites) and **Sort**.
 - ⋮ on any item: **Add to playlist**, Rename, **Details** (resolution, codecs, bitrate, where it's saved), Share, Open with…, Remove from library (file stays), **Delete from phone** (asks first).
+- **Make smaller copy to share:** ⋮ › *Make smaller copy to share* re-encodes a video to a smaller, lower-resolution MP4 and opens the share sheet; the original is kept.
 - **Folders:** ⋮ › *Put in folder…* sorts items into your own folders (chips above the list; tap a selected folder chip to rename or remove it). *Copy / Move to phone folder…* puts the actual file anywhere on the phone or SD card.
 - **Playlists** chip: create playlists, reorder, Play all or Shuffle. **Play all** plays whatever list you are looking at.
 - **Tags & note:** ⋮ › *Add tags or note* labels a video your own way; search includes tags and notes.

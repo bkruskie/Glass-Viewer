@@ -61,9 +61,33 @@ class ConvertService : Service() {
             return START_NOT_STICKY
         }
         transformer?.cancel()
+        val startMs = intent.getLongExtra(EXTRA_START_MS, -1L)
+        val endMs = intent.getLongExtra(EXTRA_END_MS, -1L)
+        val maxHeight = intent.getIntExtra(EXTRA_MAX_HEIGHT, 0)
+
+        val itemBuilder = MediaItem.Builder().setUri(Uri.parse(input))
+        if (startMs >= 0 || endMs >= 0) {
+            itemBuilder.setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder().apply {
+                    if (startMs >= 0) setStartPositionMs(startMs)
+                    if (endMs >= 0) setEndPositionMs(endMs)
+                }.build(),
+            )
+        }
+        val editedBuilder = EditedMediaItem.Builder(itemBuilder.build())
+        // Scaling needs a re-encode; trimming alone can copy the streams (lossless, fast).
+        val scaling = maxHeight > 0
+        if (scaling) {
+            editedBuilder.setEffects(
+                androidx.media3.transformer.Effects(
+                    emptyList(),
+                    listOf(androidx.media3.effect.Presentation.createForHeight(maxHeight)),
+                ),
+            )
+        }
         val composition = Composition.Builder(
-            EditedMediaItemSequence(EditedMediaItem.Builder(MediaItem.fromUri(Uri.parse(input))).build()),
-        ).setTransmuxAudio(true).setTransmuxVideo(true).build()
+            EditedMediaItemSequence(editedBuilder.build()),
+        ).setTransmuxAudio(true).setTransmuxVideo(!scaling).build()
         val t = Transformer.Builder(this)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
@@ -142,6 +166,9 @@ class ConvertService : Service() {
         const val EXTRA_INPUT = "input"
         const val EXTRA_OUTPUT = "output"
         const val EXTRA_REPLY = "reply"
+        const val EXTRA_START_MS = "start_ms"
+        const val EXTRA_END_MS = "end_ms"
+        const val EXTRA_MAX_HEIGHT = "max_height"
         const val KEY_PERCENT = "percent"
         const val KEY_MESSAGE = "message"
         const val RESULT_PROGRESS = 1
@@ -150,11 +177,25 @@ class ConvertService : Service() {
         private const val CHANNEL = "work"
         private const val NOTIFICATION_ID = 7341
 
-        fun start(context: Context, input: Uri, output: String, reply: ResultReceiver) {
+        fun start(context: Context, input: Uri, output: String, reply: ResultReceiver) =
+            start(context, input, output, reply, startMs = -1L, endMs = -1L, maxHeight = 0)
+
+        fun start(
+            context: Context,
+            input: Uri,
+            output: String,
+            reply: ResultReceiver,
+            startMs: Long,
+            endMs: Long,
+            maxHeight: Int,
+        ) {
             val intent = Intent(context, ConvertService::class.java)
                 .putExtra(EXTRA_INPUT, input.toString())
                 .putExtra(EXTRA_OUTPUT, output)
                 .putExtra(EXTRA_REPLY, reply)
+                .putExtra(EXTRA_START_MS, startMs)
+                .putExtra(EXTRA_END_MS, endMs)
+                .putExtra(EXTRA_MAX_HEIGHT, maxHeight)
             androidx.core.content.ContextCompat.startForegroundService(context, intent)
         }
     }
