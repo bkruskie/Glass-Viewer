@@ -12,8 +12,8 @@ android {
         applicationId = "app.universalmedia"
         minSdk = 26
         targetSdk = 35
-        versionCode = 68
-        versionName = "0.39.0"
+        versionCode = 69
+        versionName = "0.40.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -73,6 +73,7 @@ dependencies {
     implementation(project(":feature:library"))
     implementation(project(":feature:connect"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:camera"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.biometric)

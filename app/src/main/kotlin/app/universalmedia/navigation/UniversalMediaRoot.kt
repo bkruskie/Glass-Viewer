@@ -111,6 +111,7 @@ enum class TopDestination(val route: String, val label: String, val icon: ImageV
 
 private const val SETTINGS_ROUTE = "settings"
 private const val SHORTS_ROUTE = "shorts"
+private const val CAMERA_ROUTE = "camera"
 
 @Composable
 fun UniversalMediaRoot(
@@ -238,7 +239,7 @@ fun UniversalMediaRoot(
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
-    val showBottomBar = destination?.route != SETTINGS_ROUTE && destination?.route != SHORTS_ROUTE && webViewPool.fullscreen == null &&
+    val showBottomBar = destination?.route != SETTINGS_ROUTE && destination?.route != SHORTS_ROUTE && destination?.route != CAMERA_ROUTE && webViewPool.fullscreen == null &&
         !playerFullscreen && !inPictureInPicture
     val openSettings = { navController.navigate(SETTINGS_ROUTE) { launchSingleTop = true } }
     // Landscape phones and wide screens: tabs move to a side rail so content keeps its height.
@@ -390,6 +391,43 @@ fun UniversalMediaRoot(
                         onOpenShorts = {
                             playback.player.pause()
                             navController.navigate(SHORTS_ROUTE) { launchSingleTop = true }
+                        },
+                        onOpenCamera = {
+                            playback.player.pause()
+                            navController.navigate(CAMERA_ROUTE) { launchSingleTop = true }
+                        },
+                    )
+                }
+                composable(CAMERA_ROUTE) {
+                    val scope = rememberCoroutineScope()
+                    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                    app.universalmedia.feature.camera.CameraScreen(
+                        onClose = { navController.popBackStack() },
+                        onCaptured = { capture ->
+                            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                val dao = container.database.mediaItemDao()
+                                val now = System.currentTimeMillis()
+                                val size = runCatching {
+                                    appContext.contentResolver.openFileDescriptor(capture.uri, "r")?.use { it.statSize }
+                                }.getOrNull()
+                                val thumb = runCatching {
+                                    app.universalmedia.media.download.Thumbnails.create(appContext, capture.uri, "cam-" + now, isAudio = false)
+                                }.getOrNull()
+                                dao.insertAll(
+                                    listOf(
+                                        app.universalmedia.core.database.MediaItemEntity(
+                                            uri = capture.uri.toString(),
+                                            title = capture.title,
+                                            mimeType = capture.mimeType,
+                                            sizeBytes = size,
+                                            durationMs = null,
+                                            addedAt = now,
+                                            folder = "Camera",
+                                            thumbnailPath = thumb,
+                                        ),
+                                    ),
+                                )
+                            }
                         },
                     )
                 }

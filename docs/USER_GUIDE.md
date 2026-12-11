@@ -95,6 +95,15 @@ While something plays on the TV, a small remote sits above the bottom bar on eve
 
 Only someone with that address can connect. Sharing stops when you tap Stop or after 20 minutes without use. Keep the panel open during large transfers.
 
+## Private camera
+
+Open it from the camera icon at the top of the **Library**. Photos and videos are saved straight into the app's private library (a **Camera** folder), never your phone's camera roll, and carry no location data.
+
+- **Photo / Video** switch above the shutter.
+- **Video:** tap to start, tap to stop; pause and resume while recording; mute the mic before you start.
+- **Switch camera** (front/back), **flash**, **grid**, and a **self-timer** (3 or 10 seconds).
+- **Tap** the preview to focus; **pinch** to zoom.
+
 ## App lock
 
 Turn it on at **Settings › App lock**.
