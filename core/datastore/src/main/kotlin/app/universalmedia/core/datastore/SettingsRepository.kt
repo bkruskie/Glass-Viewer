@@ -98,9 +98,9 @@ class SettingsRepository(context: Context) {
         this[Keys.privateStorage] = s.privateStorage
         this[Keys.maxConcurrentDownloads] = s.maxConcurrentDownloads.coerceIn(1, 6)
         this[Keys.appLockEnabled] = s.appLockEnabled
-        if (s.appLockPin != null) this[Keys.appLockPin] = s.appLockPin else this.remove(Keys.appLockPin)
+        s.appLockPin?.let { this[Keys.appLockPin] = it } ?: this.remove(Keys.appLockPin)
         this[Keys.appLockBiometric] = s.appLockBiometric
-        if (s.decoyPin != null) this[Keys.decoyPin] = s.decoyPin else this.remove(Keys.decoyPin)
+        s.decoyPin?.let { this[Keys.decoyPin] = it } ?: this.remove(Keys.decoyPin)
         this[Keys.secureScreen] = s.secureScreen
         this[Keys.faceDownHide] = s.faceDownHide
         this[Keys.shortsMaxSeconds] = s.shortsMaxSeconds.coerceIn(10, 3600)
