@@ -121,7 +121,7 @@ Open it from the camera icon at the top of the **Library**. Photos and videos ar
 Turn it on at **Settings › App lock**.
 
 - **PIN:** set a PIN (4+ digits) to lock the app. It's needed every time the app opens or comes back from the background.
-- **Fingerprint or face:** unlock with biometrics as well, if your phone has them.
+- **Device unlock:** also unlock with your phone's fingerprint, face or PIN, if a screen lock is set.
 - **Decoy PIN:** an optional second PIN that opens the app with an empty-looking library, downloads and shorts, for when someone asks you to unlock it. Your real content is untouched and the real PIN still shows everything.
 - **Turn face-down to hide:** lay the phone face-down to jump out of the app and re-lock it.
 - **Block screenshots and recordings:** stops the app's own screens being captured, recorded or shared (this also blocks casting the app's screen). It's separate from the app lock and doesn't affect the app's own screen recorder.

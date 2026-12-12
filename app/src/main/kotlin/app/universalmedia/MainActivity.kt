@@ -15,8 +15,6 @@ import android.view.WindowManager
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
@@ -25,8 +23,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.core.content.ContextCompat
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.universalmedia.core.model.AppSettings
 import app.universalmedia.core.ui.LocalDecoyMode
@@ -40,7 +39,7 @@ import app.universalmedia.core.datastore.PinHasher
 import app.universalmedia.privacy.PinResult
 import kotlinx.coroutines.flow.MutableStateFlow
 
-class MainActivity : FragmentActivity() {
+class MainActivity : ComponentActivity() {
 
     private val webViewPool by lazy { WebViewPool(this) }
 
@@ -70,6 +69,11 @@ class MainActivity : FragmentActivity() {
         setContent {
             val settings by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
             val pending by incomingUrl.collectAsStateWithLifecycle()
+            val keyguard = remember { getSystemService(android.app.KeyguardManager::class.java) }
+            // Device unlock (fingerprint / face / PIN) via the system prompt; no FragmentActivity needed.
+            val confirmCredential = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+                if (r.resultCode == android.app.Activity.RESULT_OK) { decoy = false; locked = false }
+            }
 
             // Keep the lock in step with settings; lock on first load when enabled.
             LaunchedEffect(settings.appLockEnabled, settings.appLockPin) {
@@ -107,8 +111,12 @@ class MainActivity : FragmentActivity() {
                                 else -> PinResult.WRONG
                             }
                         },
-                        biometricAvailable = settings.appLockBiometric && canUseBiometric(),
-                        onBiometric = { showBiometricPrompt() },
+                        biometricAvailable = settings.appLockBiometric && keyguard?.isDeviceSecure == true,
+                        onBiometric = {
+                            @Suppress("DEPRECATION")
+                            val intent = keyguard?.createConfirmDeviceCredentialIntent("Unlock", "Confirm it's you to open")
+                            if (intent != null) runCatching { confirmCredential.launch(intent) }
+                        },
                         onUnlock = { isDecoy ->
                             decoy = isDecoy
                             locked = false
@@ -118,32 +126,6 @@ class MainActivity : FragmentActivity() {
                 }
             }
         }
-    }
-
-    private fun canUseBiometric(): Boolean =
-        BiometricManager.from(this).canAuthenticate(
-            BiometricManager.Authenticators.BIOMETRIC_WEAK,
-        ) == BiometricManager.BIOMETRIC_SUCCESS
-
-    private fun showBiometricPrompt() {
-        if (!canUseBiometric()) return
-        val prompt = BiometricPrompt(
-            this,
-            ContextCompat.getMainExecutor(this),
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    decoy = false
-                    locked = false
-                }
-            },
-        )
-        val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock")
-            .setSubtitle("Use your fingerprint or face to open")
-            .setNegativeButtonText("Use PIN")
-            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
-            .build()
-        runCatching { prompt.authenticate(info) }
     }
 
     override fun onResume() {

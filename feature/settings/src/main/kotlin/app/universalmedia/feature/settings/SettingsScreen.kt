@@ -122,9 +122,7 @@ fun SettingsScreen(
                 settings = settings,
                 update = { transform -> update(transform) },
                 canBiometric = remember {
-                    androidx.biometric.BiometricManager.from(context).canAuthenticate(
-                        androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK,
-                    ) != androidx.biometric.BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE
+                    context.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true
                 },
                 switchRow = { t, sub, on, change -> SwitchRow(t, sub, on, onChange = change) },
                 clickRow = { t, sub, click -> ClickRow(t, sub, click) },

@@ -52,8 +52,8 @@ fun AppLockSection(
         clickRow("Change PIN", "Set a new unlock PIN") { setPinFor = "real" }
         if (canBiometric) {
             switchRow(
-                "Use fingerprint or face",
-                "Unlock with biometrics as well as the PIN",
+                "Use device unlock",
+                "Also unlock with your phone's fingerprint, face or PIN",
                 settings.appLockBiometric,
             ) { v -> update { it.copy(appLockBiometric = v) } }
         }
