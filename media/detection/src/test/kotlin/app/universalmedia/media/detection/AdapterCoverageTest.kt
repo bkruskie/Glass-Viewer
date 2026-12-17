@@ -153,3 +153,42 @@ class FileScanAndFormatTest {
         }
     }
 }
+
+class GroupingPreferenceTest {
+    private fun media(title: String, url: String, format: app.universalmedia.core.model.MediaFormat, variants: List<app.universalmedia.core.model.MediaVariant>) =
+        app.universalmedia.core.model.DetectedMedia(
+            id = url, mediaUrl = url, format = format,
+            origin = app.universalmedia.core.model.DetectionOrigin.IN_APP_BROWSER,
+            detectedAtMillis = 0, pageUrl = "https://s/feed", title = title, variants = variants,
+        )
+
+    private fun v(url: String, format: app.universalmedia.core.model.MediaFormat, height: Int?) =
+        app.universalmedia.core.model.MediaVariant(url = url, format = format, height = height)
+
+    @Test
+    fun foldsTrueDuplicatesOfTheSameShort() {
+        val f = app.universalmedia.core.model.MediaFormat.DASH
+        val a = media("Clip A | Tik.Porn", "https://cdn.s/a1.mpd?token=1", f, listOf(v("https://cdn.s/a1.mpd?token=1", f, 1920)))
+        val aDup = media("Clip A | Tik.Porn", "https://cdn.s/a2.mpd?token=2", f, listOf(v("https://cdn.s/a2.mpd?token=2", f, 1920)))
+        val b = media("Clip B | Tik.Porn", "https://cdn.s/b.mpd", f, listOf(v("https://cdn.s/b.mpd", f, 1920)))
+        val out = MediaGrouping.organize(listOf(a, aDup, b))
+        org.junit.Assert.assertEquals(2, out.size) // the two "Clip A" detections fold into one
+    }
+
+    @Test
+    fun differentTitlesNeverFold() {
+        val f = app.universalmedia.core.model.MediaFormat.DASH
+        val a = media("Totally different clip | Tik.Porn", "https://cdn.s/a.mpd", f, listOf(v("https://cdn.s/a.mpd", f, 1920)))
+        val b = media("Another unrelated clip | Tik.Porn", "https://cdn.s/b.mpd", f, listOf(v("https://cdn.s/b.mpd", f, 1920)))
+        org.junit.Assert.assertEquals(2, MediaGrouping.organize(listOf(a, b)).size)
+    }
+
+    @Test
+    fun mp4ListedBeforeStreamWithinACard() {
+        val mp4 = app.universalmedia.core.model.MediaFormat.MP4
+        val dash = app.universalmedia.core.model.MediaFormat.DASH
+        val item = media("Mixed", "https://cdn.s/x", dash, listOf(v("https://cdn.s/x.mpd", dash, 1080), v("https://cdn.s/x_720.mp4", mp4, 720)))
+        val out = MediaGrouping.organize(listOf(item)).first()
+        org.junit.Assert.assertEquals(mp4, out.variants.first().format) // MP4 is the default even at lower height
+    }
+}

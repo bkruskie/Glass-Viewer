@@ -63,14 +63,68 @@ object MediaGrouping {
             )
         }
 
-        // 4. Order: videos by best quality, then audio.
-        return merged
+        // 4. Fold duplicate detections of the same video (same title, host and set of qualities —
+        //    e.g. the same short re-detected with a fresh token) into one card. Different videos
+        //    that merely share a generic title are left separate.
+        val byDup = LinkedHashMap<String, MutableList<DetectedMedia>>()
+        val titleMerged = mutableListOf<DetectedMedia>()
+        for (item in merged) {
+            val key = duplicateKey(item)
+            if (key == null) titleMerged += item else byDup.getOrPut(key) { mutableListOf() } += item
+        }
+        for (group in byDup.values) {
+            titleMerged += if (group.size == 1) group.single() else mergeSameTitle(group)
+        }
+
+        // 5. Put the preferred download first inside each card (MP4/progressive before a stream),
+        //    then order the list: videos with a downloadable file first, by quality, then audio.
+        return titleMerged
             .map { it.copy(variants = it.variants.sortedWith(byQuality)) }
             .sortedWith(
                 compareBy<DetectedMedia> { if (isAudio(it)) 1 else 0 }
+                    .thenBy { if (hasFileVariant(it)) 0 else 1 }
                     .thenByDescending { it.variants.firstOrNull()?.height ?: 0 }
                     .thenByDescending { it.variants.size },
             )
+    }
+
+    /** Combines same-title entries: all qualities together, an MP4/file chosen as the default. */
+    private fun mergeSameTitle(group: List<DetectedMedia>): DetectedMedia {
+        val variants = group.flatMap { it.variants }.distinctBy { it.url }.sortedWith(byQuality)
+        val primaryVariant = variants.firstOrNull { !isStream(it) } ?: variants.first()
+        val base = group.firstOrNull { it.variants.any { v -> v.url == primaryVariant.url } } ?: group.first()
+        return base.copy(
+            mediaUrl = primaryVariant.manifestUrl ?: primaryVariant.url,
+            format = primaryVariant.format,
+            variants = variants,
+            durationMs = group.firstNotNullOfOrNull { it.durationMs },
+            title = group.firstNotNullOfOrNull { it.title?.takeIf(String::isNotBlank) } ?: base.title,
+            thumbnailUrl = group.firstNotNullOfOrNull { it.thumbnailUrl },
+        )
+    }
+
+    private fun isStream(v: MediaVariant): Boolean = v.format.kind == MediaKind.STREAM_MANIFEST
+    private fun hasFileVariant(m: DetectedMedia): Boolean = m.variants.any { !isStream(it) && !it.audioOnly }
+
+    /** A title reduced for grouping: site suffix dropped, spacing and case normalized. Null if too generic. */
+    private fun normalizeTitle(title: String?): String? {
+        val t = title?.substringBeforeLast('|')?.trim()?.lowercase()?.replace(Regex("\\s+"), " ") ?: return null
+        return t.takeIf { it.length >= 4 }
+    }
+
+    private fun hostOf(url: String): String =
+        url.substringAfter("://", "").substringBefore('/').substringBefore(':').removePrefix("www.")
+
+    /**
+     * Identifies a video strongly enough that two detections sharing this key are the same clip,
+     * not two different clips with a similar title: normalized title + host + the sorted heights.
+     * Null (don't fold) for audio or when the title is too generic to trust.
+     */
+    private fun duplicateKey(item: DetectedMedia): String? {
+        if (isAudio(item)) return null
+        val title = normalizeTitle(item.title) ?: return null
+        val heights = item.variants.mapNotNull { it.height }.sorted().joinToString(",")
+        return title + "|" + hostOf(item.mediaUrl) + "|" + heights
     }
 
     fun isAudio(media: DetectedMedia): Boolean =
@@ -79,7 +133,10 @@ object MediaGrouping {
     /** Every URL an organized entry stands for (used to hide it as a whole). */
     fun urlsOf(media: DetectedMedia): Set<String> = (media.variants.map { it.url } + media.mediaUrl).toSet()
 
+    // Video before audio; a downloadable file (MP4/WebM…) before a stream; then by quality.
+    // This puts the best MP4 first in each card, so Save defaults to it with streams as fallback.
     private val byQuality = compareBy<MediaVariant> { it.audioOnly }
+        .thenBy { if (it.format.kind == MediaKind.STREAM_MANIFEST) 1 else 0 }
         .thenByDescending { it.height ?: 0 }
         .thenByDescending { it.bitrate ?: 0 }
         .thenByDescending { it.estimatedBytes ?: 0 }
