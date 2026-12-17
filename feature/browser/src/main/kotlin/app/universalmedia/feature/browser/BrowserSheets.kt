@@ -71,6 +71,7 @@ internal fun BrowserSheets(
     onDismiss: () -> Unit,
     viewModel: BrowserViewModel,
     onSave: (DetectedMedia, MediaVariant?) -> Unit,
+    onSaveAll: (List<DetectedMedia>) -> Unit,
     onPlay: (DetectedMedia, MediaVariant?) -> Unit,
 ) {
     if (sheet == BrowserSheet.NONE) return
@@ -93,6 +94,7 @@ internal fun BrowserSheets(
                 onSave = onSave,
                 onPlay = onPlay,
                 onSearch = { query -> viewModel.searchWeb(query); onDismiss() },
+                onSaveAll = onSaveAll,
             )
             BrowserSheet.BOOKMARKS -> LinkListSheet(
                 title = "Bookmarks",
@@ -182,6 +184,7 @@ private fun MediaSheet(
     onSave: (DetectedMedia, MediaVariant?) -> Unit,
     onPlay: (DetectedMedia, MediaVariant?) -> Unit,
     onSearch: (String) -> Unit,
+    onSaveAll: (List<DetectedMedia>) -> Unit,
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -214,6 +217,19 @@ private fun MediaSheet(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
     )
+    // One-tap download of every saveable video, in the order shown (the one you're watching
+    // first, then the rest) — handy for shorts-style feeds.
+    val saveableVideos = videos.filter { DownloadSupport.reasonNotSupported(it, it.bestVariant) == null }
+    if (saveableVideos.size >= 2) {
+        androidx.compose.material3.FilledTonalButton(
+            onClick = { onSaveAll(saveableVideos) },
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
+        ) {
+            Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Save all ${saveableVideos.size}")
+        }
+    }
     LazyColumn(
         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),

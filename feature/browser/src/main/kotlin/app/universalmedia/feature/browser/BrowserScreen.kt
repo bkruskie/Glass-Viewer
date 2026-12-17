@@ -124,6 +124,7 @@ fun BrowserScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onSave: (DetectedMedia, MediaVariant?) -> Unit = { _, _ -> },
+    onSaveAll: (List<DetectedMedia>) -> Unit = {},
     onPlay: (DetectedMedia, MediaVariant?) -> Unit = { _, _ -> },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -252,6 +253,7 @@ fun BrowserScreen(
         onDismiss = { sheet = BrowserSheet.NONE },
         viewModel = viewModel,
         onSave = onSave,
+        onSaveAll = onSaveAll,
         onPlay = { media, variant ->
             sheet = BrowserSheet.NONE
             onPlay(media, variant)

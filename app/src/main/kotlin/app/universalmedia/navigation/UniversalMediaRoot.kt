@@ -319,6 +319,31 @@ fun UniversalMediaRoot(
                         webViewPool,
                         onOpenSettings = openSettings,
                         onSave = { media, variant -> save(media, variant, false) },
+                        onSaveAll = { list ->
+                            scope.launch {
+                                var queued = 0
+                                var dupes = 0
+                                for (m in list) {
+                                    when (container.downloads.enqueue(m, null, false)) {
+                                        is MediaDownloadManager.EnqueueResult.Queued -> queued++
+                                        MediaDownloadManager.EnqueueResult.Duplicate -> dupes++
+                                        is MediaDownloadManager.EnqueueResult.NotSupported -> {}
+                                    }
+                                }
+                                val msg = buildString {
+                                    append(if (queued == 0) "Nothing new to add" else "Added $queued to downloads")
+                                    if (dupes > 0) append(" · $dupes already saved")
+                                }
+                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                if (queued > 0 && Build.VERSION.SDK_INT >= 33 &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
+                                    !askedNotifications
+                                ) {
+                                    askedNotifications = true
+                                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                            }
+                        },
                         onPlay = { media, variant ->
                             val format = variant?.format ?: media.format
                             playAndShow(
