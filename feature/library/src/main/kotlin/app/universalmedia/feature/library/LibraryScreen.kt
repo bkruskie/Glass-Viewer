@@ -91,6 +91,7 @@ fun LibraryScreen(
     onOpenCamera: () -> Unit = {},
     onOpenMultiView: () -> Unit = {},
     onCompressShare: (MediaItemEntity) -> Unit = {},
+    onMakeLowerQuality: (item: MediaItemEntity, maxHeight: Int) -> Unit = { _, _ -> },
 ) {
     val realState by viewModel.uiState.collectAsStateWithLifecycle()
     // Opened with the decoy PIN: show nothing, so the library looks empty.
@@ -125,6 +126,7 @@ fun LibraryScreen(
     var addingToPlaylist by remember { mutableStateOf<MediaItemEntity?>(null) }
     var detailsFor by remember { mutableStateOf<MediaItemEntity?>(null) }
     var tagsFor by remember { mutableStateOf<MediaItemEntity?>(null) }
+    var lowerQualityFor by remember { mutableStateOf<MediaItemEntity?>(null) }
     var cleaning by remember { mutableStateOf(false) }
     var converting by remember { mutableStateOf(false) }
     var foldering by remember { mutableStateOf<MediaItemEntity?>(null) }
@@ -314,6 +316,7 @@ fun LibraryScreen(
                             onMove = { exporting = item to true; treePicker.launch(null) },
                             onConvert = if (viewModel.canConvert(item)) ({ converting = true }) else null,
                             onCompressShare = if (item.mimeType?.startsWith("video") == true) ({ onCompressShare(item) }) else null,
+                            onLowerQuality = if (item.mimeType?.startsWith("video") == true) ({ lowerQualityFor = item }) else null,
                         )
                     }
                 }
@@ -345,6 +348,12 @@ fun LibraryScreen(
     detailsFor?.let { item -> DetailsDialog(item, viewModel, onDismiss = { detailsFor = null }) }
     tagsFor?.let { item ->
         TagsNoteDialog(item, onSave = { tags, note -> viewModel.setTagsAndNote(item, tags, note) }, onDismiss = { tagsFor = null })
+    }
+    lowerQualityFor?.let { item ->
+        LowerQualityDialog(
+            onPick = { h -> onMakeLowerQuality(item, h); lowerQualityFor = null },
+            onDismiss = { lowerQualityFor = null },
+        )
     }
     if (cleaning) {
         StorageCleanerSheet(
@@ -446,6 +455,7 @@ private fun MediaRow(
     onMove: () -> Unit,
     onConvert: (() -> Unit)? = null,
     onCompressShare: (() -> Unit)? = null,
+    onLowerQuality: (() -> Unit)? = null,
 ) {
     val isAudio = item.mimeType?.startsWith("audio") == true
     var menu by remember { mutableStateOf(false) }
@@ -494,6 +504,9 @@ private fun MediaRow(
                 DropdownMenuItem(text = { Text("Share") }, onClick = { menu = false; onShare() })
                 if (onCompressShare != null) {
                     DropdownMenuItem(text = { Text("Make smaller copy to share…") }, onClick = { menu = false; onCompressShare() })
+                }
+                if (onLowerQuality != null) {
+                    DropdownMenuItem(text = { Text("Make a lower-quality copy…") }, onClick = { menu = false; onLowerQuality() })
                 }
                 DropdownMenuItem(text = { Text("Open with…") }, onClick = { menu = false; onOpen() })
                 DropdownMenuItem(text = { Text("Remove from library") }, onClick = { menu = false; onRemove() })

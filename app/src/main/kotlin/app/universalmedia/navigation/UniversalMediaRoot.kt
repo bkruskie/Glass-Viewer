@@ -423,6 +423,17 @@ fun UniversalMediaRoot(
                             playback.player.pause()
                             navController.navigate(MULTIVIEW_ROUTE) { launchSingleTop = true }
                         },
+                        onMakeLowerQuality = { item, maxHeight ->
+                            android.widget.Toast.makeText(context, "Making a ${maxHeight}p copy…", android.widget.Toast.LENGTH_SHORT).show()
+                            scope.launch {
+                                val r = container.mediaEditor.compress(android.net.Uri.parse(item.uri), item.title, maxHeight)
+                                android.widget.Toast.makeText(
+                                    context,
+                                    if (r.isSuccess) "${maxHeight}p copy saved to your library" else "Couldn't make the copy",
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        },
                         onCompressShare = { item ->
                             android.widget.Toast.makeText(context, "Making a smaller copy…", android.widget.Toast.LENGTH_SHORT).show()
                             scope.launch {

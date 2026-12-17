@@ -41,6 +41,7 @@ When a video can't be saved — protected by DRM, or behind a sign-in or paywall
 
 ## Player
 
+- Plays high-resolution video (2K/4K) where the phone can; if the main decoder can't, it falls back to another automatically. For a TV or phone that still can't, make a lower-quality copy from the Library (⋮).
 - Swipe up/down on the left for brightness, on the right for volume. Double-tap the sides to skip 10 s.
 - **Pinch** to zoom, drag to move around a zoomed picture.
 - Toolbar: speed from **0.1× (super slow motion)** to 4×, frame-by-frame step, fit / fill / stretch, loop, and **snapshot** (saves the current frame to Pictures).
@@ -60,6 +61,7 @@ When a video can't be saved — protected by DRM, or behind a sign-in or paywall
 
 - Everything you download, plus files you add with **Add files**. Search, filter (video, audio, favorites) and **Sort**.
 - ⋮ on any item: **Add to playlist**, Rename, **Details** (resolution, codecs, bitrate, where it's saved), Share, Open with…, Remove from library (file stays), **Delete from phone** (asks first).
+- **Make a lower-quality copy:** ⋮ › *Make a lower-quality copy* saves a 1080p, 720p or 480p version for playing or casting a 2K/4K video on a TV or phone that can't handle the full resolution; the original is kept.
 - **Make smaller copy to share:** ⋮ › *Make smaller copy to share* re-encodes a video to a smaller, lower-resolution MP4 and opens the share sheet; the original is kept.
 - **Folders:** ⋮ › *Put in folder…* sorts items into your own folders (chips above the list; tap a selected folder chip to rename or remove it). *Copy / Move to phone folder…* puts the actual file anywhere on the phone or SD card.
 - **Playlists** chip: create playlists, reorder, Play all or Shuffle. **Play all** plays whatever list you are looking at.

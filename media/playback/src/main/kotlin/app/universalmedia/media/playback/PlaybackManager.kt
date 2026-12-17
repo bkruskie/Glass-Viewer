@@ -322,6 +322,13 @@ class PlaybackManager(
     }
 
     private fun create(): ExoPlayer = ExoPlayer.Builder(context)
+        // If the main (hardware) decoder can't handle a stream — common with 2K/4K on
+        // mid-range phones — fall back to another decoder instead of failing, and let a
+        // decoder keep going through minor glitches rather than stopping.
+        .setRenderersFactory(
+            androidx.media3.exoplayer.DefaultRenderersFactory(context)
+                .setEnableDecoderFallback(true),
+        )
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
             /* handleAudioFocus = */ true,
