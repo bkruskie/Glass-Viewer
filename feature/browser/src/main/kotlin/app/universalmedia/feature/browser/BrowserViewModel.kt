@@ -354,7 +354,7 @@ class BrowserViewModel(
             declared.posterUrl?.let { poster ->
                 updateTab(tabId) { tab ->
                     if (pageUrl != null && tab.url != pageUrl) tab
-                    else tab.copy(pagePoster = poster, detected = tab.detected.map { withPoster(it, poster) })
+                    else tab.copy(pagePoster = poster, detected = normalizePosters(tab.detected, poster))
                 }
             }
             declared.urls.forEach { resolveFound(tabId, it, null, declared) }
@@ -393,27 +393,36 @@ class BrowserViewModel(
     private fun addDetected(tabId: String, media: List<DetectedMedia>) = updateTab(tabId) { tab ->
         var list = tab.detected
         for (found in media) {
-            val item = withPoster(found, tab.pagePoster)
-            val index = list.indexOfFirst { it.mediaUrl == item.mediaUrl || it.id == item.id }
+            val index = list.indexOfFirst { it.mediaUrl == found.mediaUrl || it.id == found.id }
             list = when {
-                index < 0 -> listOf(item) + list
-                item.variants.size > list[index].variants.size -> list.toMutableList().also { it[index] = item }
+                index < 0 -> listOf(found) + list
+                found.variants.size > list[index].variants.size -> list.toMutableList().also { it[index] = found }
                 else -> list
             }
         }
-        if (list === tab.detected) tab else tab.copy(detected = list.take(MAX_DETECTED_PER_TAB))
+        if (list === tab.detected) tab else tab.copy(detected = normalizePosters(list, tab.pagePoster).take(MAX_DETECTED_PER_TAB))
     }
 
     /**
-     * Streams can't be previewed directly, so they show the page's poster. Whole files
-     * (often short hover previews) get a frame from the file itself instead.
+     * The page's social-share image is a good stand-in only when the page is one video. On a feed
+     * of many videos it would make them all look identical, so once there's more than one we don't
+     * attach it — each card then shows its own frame where it has one, or a neutral placeholder.
      */
-    private fun withPoster(item: DetectedMedia, poster: String?): DetectedMedia =
-        if (item.thumbnailUrl == null && poster != null && item.format.kind == app.universalmedia.core.model.MediaKind.STREAM_MANIFEST) {
-            item.copy(thumbnailUrl = poster)
+    private fun normalizePosters(list: List<DetectedMedia>, poster: String?): List<DetectedMedia> {
+        if (poster == null) return list
+        return if (list.size <= 1) {
+            list.map {
+                if (it.thumbnailUrl == null && it.format.kind == app.universalmedia.core.model.MediaKind.STREAM_MANIFEST) {
+                    it.copy(thumbnailUrl = poster)
+                } else {
+                    it
+                }
+            }
         } else {
-            item
+            // Remove the shared page image we may have attached earlier when it was the only video.
+            list.map { if (it.thumbnailUrl == poster) it.copy(thumbnailUrl = null) else it }
         }
+    }
 
     private fun recordHistory(url: String, title: String) {
         if (!UrlUtils.isHttp(url)) return
