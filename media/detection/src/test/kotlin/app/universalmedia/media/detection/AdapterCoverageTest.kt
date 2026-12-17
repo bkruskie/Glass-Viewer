@@ -128,3 +128,28 @@ class AdapterCoverageTest {
         assertFalse(a.matches("https://v.redd.it/abc123/DASH_720.mp4"))
     }
 }
+
+class FileScanAndFormatTest {
+    @Test
+    fun findsProgressivePlayerSourcesAndSkipsThumbnails() {
+        val html = """
+            <script>var flashvars={
+              video_url:"https:\/\/cdn.site.com\/v\/720.mp4?t=1",
+              video_alt_url:'https://cdn.site.com/v/480.mp4',
+              preview_url:"https://cdn.site.com/thumbs/preview.mp4",
+              poster:"https://cdn.site.com/img/poster.jpg"};</script>
+        """.trimIndent()
+        val urls = app.universalmedia.media.detection.PageSourceScanner.findFileUrls(html)
+        org.junit.Assert.assertTrue(urls.contains("https://cdn.site.com/v/720.mp4?t=1"))
+        org.junit.Assert.assertTrue(urls.contains("https://cdn.site.com/v/480.mp4"))
+        org.junit.Assert.assertTrue(urls.none { it.contains("preview") })
+    }
+
+    @Test
+    fun recognizesMoreVideoFormats() {
+        for (ext in listOf("flv", "ogv", "mpg", "avi", "wmv", "m4v", "mkv", "mov")) {
+            val r = MediaUrlClassifier.classify("https://x.example/a.$ext")
+            org.junit.Assert.assertTrue("$ext should be media", r is MediaUrlClassifier.Result.Media)
+        }
+    }
+}

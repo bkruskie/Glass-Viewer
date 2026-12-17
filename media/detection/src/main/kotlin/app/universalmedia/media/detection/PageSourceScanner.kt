@@ -16,11 +16,38 @@ object PageSourceScanner {
         RegexOption.IGNORE_CASE,
     )
 
+    // Whole-file video URLs (what many video-site players list in their config before playback).
+    private val fileUrl = Regex(
+        "https?://[^\\s\"'<>\\\\]+?\\.(?:mp4|m4v|webm|mov|mkv|flv|f4v|ogv)(?:\\?[^\\s\"'<>\\\\]*)?(?=[\\s\"'<>\\\\,)]|$)",
+        RegexOption.IGNORE_CASE,
+    )
+
+    // Paths that are previews/sprites/posters rather than the video itself.
+    private val notTheVideo = Regex(
+        "(?:thumb|sprite|poster|screenshot|preview|/images?/|/img/|cover|avatar|logo|icon)",
+        RegexOption.IGNORE_CASE,
+    )
+
     fun findManifestUrls(html: String): List<String> {
         val text = unescape(html)
         return manifestUrl.findAll(text)
             .map { it.value.trimEnd('.', ',', ';') }
             .filter { UrlUtils.isHttp(it) }
+            .distinct()
+            .take(MAX_RESULTS)
+            .toList()
+    }
+
+    /**
+     * Whole-file video links a page lists in its player configuration. Previews, sprites and
+     * posters are filtered out; any real file the player later loads is still caught by the
+     * normal request monitoring, so missing one here is harmless.
+     */
+    fun findFileUrls(html: String): List<String> {
+        val text = unescape(html)
+        return fileUrl.findAll(text)
+            .map { it.value.trimEnd('.', ',', ';') }
+            .filter { UrlUtils.isHttp(it) && !notTheVideo.containsMatchIn(it) }
             .distinct()
             .take(MAX_RESULTS)
             .toList()

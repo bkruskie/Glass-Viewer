@@ -75,6 +75,8 @@ class GenericWatchPageAdapter(
         val candidateUrls = LinkedHashSet<String>().apply {
             addAll(PageSourceScanner.findManifestUrls(html))
             addAll(declared.urls)
+            // Progressive files listed in the player config (common on video/tube sites).
+            addAll(PageSourceScanner.findFileUrls(html))
         }
 
         val variants = candidateUrls.mapNotNull { url ->
