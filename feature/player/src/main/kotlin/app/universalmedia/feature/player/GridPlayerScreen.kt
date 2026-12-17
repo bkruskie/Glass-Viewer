@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -149,7 +150,9 @@ private fun GridPlayback(items: List<MediaItemEntity>, onClose: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        Column(Modifier.fillMaxSize()) {
+        // Keep the tiles and their controls clear of the status bar and the phone's
+        // navigation bar, so the per-tile speaker buttons aren't under the system buttons.
+        Column(Modifier.fillMaxSize().systemBarsPadding()) {
             // Lay out as rows of two (1–2 → one row, 3–4 → two rows).
             val rows = items.indices.chunked(2)
             rows.forEach { row ->
