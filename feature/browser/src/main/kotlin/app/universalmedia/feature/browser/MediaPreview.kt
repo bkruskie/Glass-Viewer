@@ -43,8 +43,11 @@ internal object MediaPreview {
         cache.get(key)?.let { return@withContext it }
         if (key in misses) return@withContext null
         val headers = headersFor(context, item)
-        val isFile = item.format.kind == MediaKind.VIDEO
-        val bitmap = (if (isFile) frameOf(item, headers) else null)
+        // Pull a real frame for whole files AND for streams (HLS/DASH) so each item shows its
+        // own picture; fall back to a declared image, then to a placeholder. Loaded lazily per
+        // visible card and cached, with only two running at once.
+        val canFrame = item.format.kind == MediaKind.VIDEO || item.format.kind == MediaKind.STREAM_MANIFEST
+        val bitmap = (if (canFrame) frameOf(item, headers) else null)
             ?: item.thumbnailUrl?.let { image(it, headers) }
         if (bitmap != null) cache.put(key, bitmap) else misses += key
         bitmap
@@ -57,7 +60,9 @@ internal object MediaPreview {
     }
 
     private fun frameOf(item: DetectedMedia, headers: Map<String, String>): Bitmap? {
-        val url = item.bestVariant?.url ?: item.mediaUrl
+        // For a stream, point the retriever at the manifest itself (a variant URL may be a
+        // video-only representation); for a whole file, use the file.
+        val url = if (item.format.kind == MediaKind.STREAM_MANIFEST) item.mediaUrl else (item.bestVariant?.url ?: item.mediaUrl)
         val task = pool.submit<Bitmap?> {
             val r = MediaMetadataRetriever()
             try {
@@ -66,7 +71,7 @@ internal object MediaPreview {
                 // A frame a little way in: the very first is often black.
                 val atUs = (durationMs * 1000 / 10).coerceIn(0, 5_000_000)
                 if (Build.VERSION.SDK_INT >= 27) {
-                    r.getScaledFrameAtTime(atUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, WIDTH, WIDTH * 9 / 16)
+                    r.getScaledFrameAtTime(atUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, WIDTH, WIDTH)
                 } else {
                     r.getFrameAtTime(atUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let(::scaled)
                 }
@@ -77,7 +82,7 @@ internal object MediaPreview {
             }
         }
         return try {
-            task.get(15, TimeUnit.SECONDS)
+            task.get(12, TimeUnit.SECONDS)
         } catch (e: Exception) {
             task.cancel(true)
             null
