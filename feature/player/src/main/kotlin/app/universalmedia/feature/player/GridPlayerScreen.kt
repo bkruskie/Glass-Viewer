@@ -130,12 +130,12 @@ private fun MultiViewPicker(
     }
 }
 
-@Composable
 /** How the panes are arranged on screen. */
 private enum class GridLayout(val label: String) {
     GRID("Grid"), ROWS("Stacked"), COLUMNS("Side by side"), SPOTLIGHT("Spotlight")
 }
 
+@Composable
 private fun GridPlayback(items: List<MediaItemEntity>, allVideos: List<MediaItemEntity>, onClose: () -> Unit) {
     val context = LocalContext.current
     val players = remember(items) {
