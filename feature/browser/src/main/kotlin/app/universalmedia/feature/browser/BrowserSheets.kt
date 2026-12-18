@@ -63,10 +63,10 @@ import app.universalmedia.core.ui.components.Pill
 import app.universalmedia.media.detection.MediaGrouping
 import app.universalmedia.media.detection.UrlUtils
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 private val LocalSheetAlpha = androidx.compose.runtime.compositionLocalOf { 1f }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 internal fun BrowserSheets(
     sheet: BrowserSheet,
     state: BrowserUiState,
