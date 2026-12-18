@@ -75,7 +75,7 @@ When a video can't be saved — protected by DRM, or behind a sign-in or paywall
 
 ## Multi-view: watch several at once
 
-The grid icon at the top of the **Library** opens Multi-view. Pick 2–4 videos and they play together in a grid. One tile carries the sound; tap another tile to switch the sound to it, or use a tile's speaker button to turn its sound on as well and mix. Play or pause them all with the bottom button. Tap a tile to enlarge it to full screen while the others keep playing in a strip below: drag sideways on the big video to skip, drag up/down to change its volume, tap it to pause, and tap a strip thumbnail to switch which one is enlarged. Back returns to the grid. Four at once is demanding; if a phone can't keep up, use fewer tiles or lower-quality videos.
+The grid icon at the top of the **Library** opens Multi-view. Pick 2–4 videos and they play together in a grid. One tile carries the sound; tap another tile to switch the sound to it, or use a tile's speaker button to turn its sound on as well and mix. Play or pause them all with the bottom button. The **layout button** (top right) switches between Grid, Stacked, Side by side and Spotlight, and can add a swipeable **Shorts pane** as one of the panels. Each video keeps its own speaker button, so you can turn sound on for any of them (and mix). Tap a tile to enlarge it to full screen while the others keep playing in a strip below: drag sideways on the big video to skip, drag up/down to change its volume, tap it to pause, and tap a strip thumbnail to switch which one is enlarged. Back returns to the grid. Four at once is demanding; if a phone can't keep up, use fewer tiles or lower-quality videos.
 
 ## Connect: TVs
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -75,7 +77,7 @@ fun GridPlayerScreen(
     if (picked == null) {
         MultiViewPicker(videos, onCancel = onClose, onPlay = { chosen = it })
     } else {
-        GridPlayback(picked, onClose = onClose)
+        GridPlayback(picked, allVideos = videos, onClose = onClose)
     }
 }
 
@@ -129,7 +131,12 @@ private fun MultiViewPicker(
 }
 
 @Composable
-private fun GridPlayback(items: List<MediaItemEntity>, onClose: () -> Unit) {
+/** How the panes are arranged on screen. */
+private enum class GridLayout(val label: String) {
+    GRID("Grid"), ROWS("Stacked"), COLUMNS("Side by side"), SPOTLIGHT("Spotlight")
+}
+
+private fun GridPlayback(items: List<MediaItemEntity>, allVideos: List<MediaItemEntity>, onClose: () -> Unit) {
     val context = LocalContext.current
     val players = remember(items) {
         items.map { item ->
@@ -142,11 +149,17 @@ private fun GridPlayback(items: List<MediaItemEntity>, onClose: () -> Unit) {
             }
         }
     }
-    // Which tiles have their sound on. Start with the first tile only.
+    // Which tiles have their sound on (any number can be on at once — tap each tile's speaker).
     var audioOn by remember(items) { mutableStateOf(setOf(0)) }
     var playingAll by remember { mutableStateOf(true) }
     // Which tile, if any, is enlarged to full screen (the others keep playing in a strip).
     var focused by remember(items) { mutableStateOf<Int?>(null) }
+    var layout by remember { mutableStateOf(GridLayout.GRID) }
+    var showShorts by remember { mutableStateOf(false) }
+    var layoutMenu by remember { mutableStateOf(false) }
+    val shorts = remember(allVideos) {
+        allVideos.filter { it.mimeType?.startsWith("audio") != true && (it.durationMs ?: 0) in 1..120_000 }
+    }
 
     DisposableEffect(players) {
         onDispose { players.forEach { it.release() } }
@@ -169,44 +182,149 @@ private fun GridPlayback(items: List<MediaItemEntity>, onClose: () -> Unit) {
         return
     }
 
+    // The panes to arrange: each chosen video, plus the Shorts feed when turned on.
+    val panes: List<@Composable (Modifier) -> Unit> = buildList {
+        items.indices.forEach { index ->
+            add { m ->
+                Tile(
+                    player = players[index],
+                    title = items[index].title,
+                    audioOn = index in audioOn,
+                    soloed = focused == index,
+                    modifier = m,
+                    onTapSolo = { focused = index; audioOn = setOf(index) },
+                    onToggleAudio = { audioOn = if (index in audioOn) audioOn - index else audioOn + index },
+                )
+            }
+        }
+        if (showShorts && shorts.isNotEmpty()) {
+            add { m -> MiniShortsPane(shorts, m) }
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        // Keep the tiles and their controls clear of the status bar and the phone's
-        // navigation bar, so the per-tile speaker buttons aren't under the system buttons.
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
-            // Lay out as rows of two (1–2 → one row, 3–4 → two rows).
-            val rows = items.indices.chunked(2)
-            rows.forEach { row ->
-                Row(Modifier.fillMaxWidth().weight(1f)) {
-                    row.forEach { index ->
-                        Tile(
-                            player = players[index],
-                            title = items[index].title,
-                            audioOn = index in audioOn,
-                            soloed = audioOn == setOf(index),
-                            modifier = Modifier.weight(1f).fillMaxSize().padding(2.dp),
-                            onTapSolo = { focused = index; audioOn = setOf(index) },
-                            onToggleAudio = {
-                                audioOn = if (index in audioOn) audioOn - index else audioOn + index
-                            },
+            PaneLayout(panes, layout, Modifier.weight(1f))
+        }
+
+        // Top-right controls: layout, shorts, play/pause all, close.
+        Row(Modifier.align(Alignment.TopEnd).statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
+            Box {
+                IconButton(onClick = { layoutMenu = true }) {
+                    Icon(Icons.Rounded.Dashboard, contentDescription = "Layout", tint = Color.White)
+                }
+                androidx.compose.material3.DropdownMenu(expanded = layoutMenu, onDismissRequest = { layoutMenu = false }) {
+                    GridLayout.entries.forEach { opt ->
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(opt.label) },
+                            onClick = { layout = opt; layoutMenu = false },
+                        )
+                    }
+                    if (shorts.isNotEmpty()) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(if (showShorts) "Hide Shorts pane" else "Add Shorts pane") },
+                            onClick = { showShorts = !showShorts; layoutMenu = false },
                         )
                     }
                 }
             }
-        }
-
-        Row(
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
             IconButton(onClick = {
                 playingAll = !playingAll
                 players.forEach { it.playWhenReady = playingAll }
             }) {
                 Icon(if (playingAll) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = "Play or pause all", tint = Color.White)
             }
+            IconButton(onClick = onClose) {
+                Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
+            }
         }
-        IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding()) {
-            Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
+    }
+}
+
+/** Arranges the panes according to [layout]. Works for any pane count. */
+@Composable
+private fun PaneLayout(panes: List<@Composable (Modifier) -> Unit>, layout: GridLayout, modifier: Modifier) {
+    val cell = Modifier.padding(2.dp)
+    when (layout) {
+        GridLayout.ROWS -> Column(modifier) {
+            panes.forEach { pane -> Box(Modifier.fillMaxWidth().weight(1f)) { pane(cell.fillMaxSize()) } }
+        }
+        GridLayout.COLUMNS -> Row(modifier) {
+            panes.forEach { pane -> Box(Modifier.fillMaxHeight().weight(1f)) { pane(cell.fillMaxSize()) } }
+        }
+        GridLayout.SPOTLIGHT -> Column(modifier) {
+            Box(Modifier.fillMaxWidth().weight(3f)) { panes.first()(cell.fillMaxSize()) }
+            if (panes.size > 1) {
+                Row(Modifier.fillMaxWidth().weight(1f)) {
+                    panes.drop(1).forEach { pane -> Box(Modifier.fillMaxHeight().weight(1f)) { pane(cell.fillMaxSize()) } }
+                }
+            }
+        }
+        GridLayout.GRID -> Column(modifier) {
+            panes.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth().weight(1f)) {
+                    row.forEach { pane -> Box(Modifier.weight(1f).fillMaxSize()) { pane(cell.fillMaxSize()) } }
+                    if (row.size == 1) Box(Modifier.weight(1f)) {} // keep the last odd cell half-width
+                }
+            }
+        }
+    }
+}
+
+/** A compact, swipeable Shorts feed that lives inside one grid pane. Muted by default. */
+@Composable
+private fun MiniShortsPane(shorts: List<MediaItemEntity>, modifier: Modifier) {
+    val context = LocalContext.current
+    var muted by remember { mutableStateOf(true) }
+    val player = remember {
+        ExoPlayer.Builder(context).build().apply {
+            repeatMode = Player.REPEAT_MODE_ONE
+            playWhenReady = true
+            volume = 0f
+        }
+    }
+    DisposableEffect(Unit) { onDispose { player.release() } }
+    androidx.compose.runtime.LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f }
+
+    val pager = androidx.compose.foundation.pager.rememberPagerState { shorts.size }
+    androidx.compose.runtime.LaunchedEffect(pager.settledPage) {
+        val item = shorts.getOrNull(pager.settledPage) ?: return@LaunchedEffect
+        player.setMediaItem(MediaItem.fromUri(Uri.parse(item.uri)))
+        player.prepare()
+        player.play()
+    }
+
+    Box(modifier.background(Color.Black)) {
+        androidx.compose.foundation.pager.VerticalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+            if (page == pager.settledPage) {
+                AndroidView(
+                    factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            useController = false
+                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
+                            this.player = player
+                            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                        }
+                    },
+                    update = { it.player = player },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Box(Modifier.fillMaxSize().background(Color.Black))
+            }
+        }
+        Text(
+            "Shorts",
+            color = Color.White,
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.align(Alignment.TopStart).background(Color.Black.copy(alpha = 0.4f)).padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+        IconButton(onClick = { muted = !muted }, modifier = Modifier.align(Alignment.BottomEnd)) {
+            Icon(
+                if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                contentDescription = if (muted) "Sound on" else "Sound off",
+                tint = if (muted) Color.White else MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }
