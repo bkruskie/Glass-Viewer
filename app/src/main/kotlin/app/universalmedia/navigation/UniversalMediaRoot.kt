@@ -220,6 +220,7 @@ fun UniversalMediaRoot(
     val allDownloads by remember(container) { container.downloads.observe() }.collectAsStateWithLifecycle(emptyList())
     var seenCompleted by remember { mutableStateOf<Set<String>?>(null) }
     var finishedPrompt by remember { mutableStateOf<DownloadEntity?>(null) }
+    val downloadSnackbar = remember { androidx.compose.material3.SnackbarHostState() }
     LaunchedEffect(allDownloads) {
         val done = allDownloads.filter { it.status == DownloadStatus.COMPLETED.name }.map { it.id }.toSet()
         val before = seenCompleted
@@ -251,6 +252,7 @@ fun UniversalMediaRoot(
         Scaffold(
             contentWindowInsets = WindowInsets(0),
             containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = { androidx.compose.material3.SnackbarHost(downloadSnackbar) },
             bottomBar = {
                 Column {
                 if (showBottomBar && destination?.route != TopDestination.CONNECT.route) {
@@ -609,26 +611,21 @@ fun UniversalMediaRoot(
         FullscreenVideoHost(webViewPool)
     }
 
-    finishedPrompt?.let { item ->
+    // A finished download shows a small, non-blocking bubble (snackbar) with a quick Play action,
+    // instead of a dialog that interrupts.
+    LaunchedEffect(finishedPrompt) {
+        val item = finishedPrompt ?: return@LaunchedEffect
+        finishedPrompt = null
         val uri = item.destinationUri
-        AlertDialog(
-            onDismissRequest = { finishedPrompt = null },
-            title = { Text("Download finished") },
-            text = { Text("“${item.title}” is saved to your library. How do you want to watch it?") },
-            confirmButton = {
-                Row {
-                    TextButton(onClick = { finishedPrompt = null }) { Text("Later") }
-                    TextButton(onClick = {
-                        finishedPrompt = null
-                        if (uri != null) openWithChooser(context, uri, item.mimeType, item.title)
-                    }) { Text("Other app") }
-                    TextButton(onClick = {
-                        finishedPrompt = null
-                        if (uri != null) playAndShow(PlayRequest(uri = uri, title = item.title, mimeType = item.mimeType))
-                    }) { Text("Play here") }
-                }
-            },
+        val result = downloadSnackbar.showSnackbar(
+            message = "Saved: ${item.title.take(40)}${if (item.title.length > 40) "…" else ""}",
+            actionLabel = if (uri != null) "Play" else null,
+            withDismissAction = true,
+            duration = androidx.compose.material3.SnackbarDuration.Short,
         )
+        if (result == androidx.compose.material3.SnackbarResult.ActionPerformed && uri != null) {
+            playAndShow(PlayRequest(uri = uri, title = item.title, mimeType = item.mimeType))
+        }
     }
 
     // Offer the report from a previous crash (stored on this device only).
