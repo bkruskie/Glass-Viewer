@@ -213,6 +213,24 @@ fun SettingsScreen(
                 "Darker background for OLED screens",
                 settings.pureBlackTheme,
             ) { v -> update { it.copy(pureBlackTheme = v) } }
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Text(
+                    if (settings.sheetTransparency == 0) "Found-media panel: solid"
+                    else "Found-media panel: ${settings.sheetTransparency}% see-through",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    "How much the page shows through the \u201cMedia on this page\u201d panel.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Slider(
+                    value = settings.sheetTransparency.toFloat(),
+                    onValueChange = { v -> update { it.copy(sheetTransparency = v.roundToInt()) } },
+                    valueRange = 0f..60f,
+                    steps = 5,
+                )
+            }
 
             SectionHeader("About")
             ClickRow("Universal Media $versionName", "Free and open. No accounts, ads, analytics or cloud services.") {}

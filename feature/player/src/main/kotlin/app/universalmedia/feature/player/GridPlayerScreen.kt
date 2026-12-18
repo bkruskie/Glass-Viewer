@@ -42,6 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -242,14 +244,14 @@ private fun FocusedView(
                 Modifier
                     .matchParentSize()
                     .pointerInput(player) {
-                        androidx.compose.foundation.gestures.detectTapGestures {
+                        detectTapGestures {
                             if (player.isPlaying) player.pause() else player.play()
                         }
                     }
                     .pointerInput(player) {
                         var horizontal = false
                         var decided = false
-                        androidx.compose.foundation.gestures.detectDragGestures(
+                        detectDragGestures(
                             onDragStart = { decided = false },
                             onDragEnd = { seekHint = null },
                             onDragCancel = { seekHint = null },

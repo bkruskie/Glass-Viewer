@@ -65,6 +65,8 @@ import app.universalmedia.media.detection.UrlUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private val LocalSheetAlpha = androidx.compose.runtime.compositionLocalOf { 1f }
+
 internal fun BrowserSheets(
     sheet: BrowserSheet,
     state: BrowserUiState,
@@ -76,13 +78,15 @@ internal fun BrowserSheets(
 ) {
     if (sheet == BrowserSheet.NONE) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = sheet == BrowserSheet.MEDIA)
+    // Transparency is user-adjustable in Settings; 0% = solid.
+    val sheetAlpha = (1f - state.settings.sheetTransparency / 100f).coerceIn(0.4f, 1f)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        // Faintly transparent so the page shows through behind the sheet.
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
-        scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.32f),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = sheetAlpha),
+        scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = (0.5f * sheetAlpha).coerceAtMost(0.5f)),
     ) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalSheetAlpha provides sheetAlpha) {
         when (sheet) {
             BrowserSheet.TABS -> TabsSheet(
                 state = state,
@@ -118,6 +122,7 @@ internal fun BrowserSheets(
                 },
             )
             BrowserSheet.NONE -> Unit
+        }
         }
     }
 }
@@ -362,7 +367,7 @@ private fun MediaCard(
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = LocalSheetAlpha.current))
             .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
     ) {
         // Header: preview picture (with the best quality on it), title, source.

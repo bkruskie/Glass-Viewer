@@ -42,6 +42,7 @@ class SettingsRepository(context: Context) {
         val appLockBiometric = booleanPreferencesKey("app_lock_biometric")
         val decoyPin = stringPreferencesKey("decoy_pin")
         val secureScreen = booleanPreferencesKey("secure_screen")
+        val sheetTransparency = intPreferencesKey("sheet_transparency")
         val faceDownHide = booleanPreferencesKey("face_down_hide")
         val shortsMaxSeconds = intPreferencesKey("shorts_max_seconds")
         val pureBlackTheme = booleanPreferencesKey("pure_black_theme")
@@ -81,6 +82,7 @@ class SettingsRepository(context: Context) {
             appLockBiometric = this[Keys.appLockBiometric] ?: d.appLockBiometric,
             decoyPin = this[Keys.decoyPin] ?: d.decoyPin,
             secureScreen = this[Keys.secureScreen] ?: d.secureScreen,
+            sheetTransparency = (this[Keys.sheetTransparency] ?: d.sheetTransparency).coerceIn(0, 60),
             faceDownHide = this[Keys.faceDownHide] ?: d.faceDownHide,
             shortsMaxSeconds = (this[Keys.shortsMaxSeconds] ?: d.shortsMaxSeconds).coerceIn(10, 3600),
             pureBlackTheme = this[Keys.pureBlackTheme] ?: d.pureBlackTheme,
@@ -105,6 +107,7 @@ class SettingsRepository(context: Context) {
         this[Keys.appLockBiometric] = s.appLockBiometric
         s.decoyPin?.let { this[Keys.decoyPin] = it } ?: this.remove(Keys.decoyPin)
         this[Keys.secureScreen] = s.secureScreen
+        this[Keys.sheetTransparency] = s.sheetTransparency.coerceIn(0, 60)
         this[Keys.faceDownHide] = s.faceDownHide
         this[Keys.shortsMaxSeconds] = s.shortsMaxSeconds.coerceIn(10, 3600)
         this[Keys.pureBlackTheme] = s.pureBlackTheme

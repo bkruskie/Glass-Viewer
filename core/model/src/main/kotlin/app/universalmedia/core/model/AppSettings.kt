@@ -33,6 +33,8 @@ data class AppSettings(
     val downloadTreeUri: String? = null,
     // Appearance
     val pureBlackTheme: Boolean = false,
+    /** How see-through the media/download sheet is, as a percentage (0 = solid, up to 60). */
+    val sheetTransparency: Int = 10,
     // App lock
     /** Require a PIN or fingerprint to open the app. */
     val appLockEnabled: Boolean = false,
