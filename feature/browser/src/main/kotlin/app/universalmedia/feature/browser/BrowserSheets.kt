@@ -79,7 +79,9 @@ internal fun BrowserSheets(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        // Faintly transparent so the page shows through behind the sheet.
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.90f),
+        scrimColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.32f),
     ) {
         when (sheet) {
             BrowserSheet.TABS -> TabsSheet(
@@ -360,7 +362,7 @@ private fun MediaCard(
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.86f))
             .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 8.dp),
     ) {
         // Header: preview picture (with the best quality on it), title, source.
