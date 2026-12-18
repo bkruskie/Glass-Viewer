@@ -104,8 +104,10 @@ fun PlayerScreen(
     val problem by playback.problem.collectAsStateWithLifecycle()
     val queue by playback.queue.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val recent by remember(mediaItemDao) { mediaItemDao.observeRecentlyPlayed(20) }
+    val decoy = app.universalmedia.core.ui.LocalDecoyMode.current
+    val recentAll by remember(mediaItemDao) { mediaItemDao.observeRecentlyPlayed(20) }
         .collectAsStateWithLifecycle(emptyList())
+    val recent = if (decoy) emptyList() else recentAll
 
     DisposableEffect(playback) {
         playback.isPlayerScreenVisible = true

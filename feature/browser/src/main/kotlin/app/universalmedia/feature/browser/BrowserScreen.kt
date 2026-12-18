@@ -156,7 +156,12 @@ fun BrowserScreen(
         }
     }
 
-    BackHandler(enabled = tab.canGoBack && !tab.isStartPage) { webView.goBack() }
+    // Back goes back through the page's history; if there's nowhere to go but this tab was opened
+    // from another (common when a link opens a new tab), it closes this tab and returns instead of
+    // leaving the app.
+    BackHandler(enabled = (tab.canGoBack && !tab.isStartPage) || state.tabs.size > 1) {
+        if (tab.canGoBack && !tab.isStartPage) webView.goBack() else viewModel.closeTab(tab.id)
+    }
 
     val context = LocalContext.current
     LaunchedEffect(viewModel) {

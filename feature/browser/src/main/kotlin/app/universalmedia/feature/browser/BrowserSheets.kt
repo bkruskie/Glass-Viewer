@@ -106,7 +106,8 @@ internal fun BrowserSheets(
             BrowserSheet.HISTORY -> LinkListSheet(
                 title = "History",
                 empty = "Pages you visit appear here. History never leaves this device.",
-                items = state.history.map { LinkRow(it.url, it.title) },
+                // Opened with the decoy PIN: show no history.
+                items = if (app.universalmedia.core.ui.LocalDecoyMode.current) emptyList() else state.history.map { LinkRow(it.url, it.title) },
                 onOpen = { viewModel.open(it); onDismiss() },
                 headerAction = {
                     if (state.history.isNotEmpty()) {

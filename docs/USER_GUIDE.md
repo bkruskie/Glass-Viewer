@@ -10,6 +10,8 @@ Free, private, no account. Everything stays on your phone and your own Wi-Fi.
 
 ## Browser: find and save video
 
+The phone's **Back button** goes back through the page history, and closes a tab opened from a link (returning to the previous page) instead of leaving the app.
+
 1. Open **Browser** and go to any site.
 2. When a page has video or audio, a **media** button appears with the number found.
 3. Tap it to see each source (the small round button can be dragged anywhere and stays there) with a **preview picture**, grouped by quality (resolution, bitrate, estimated size, length). Tiny files (a few hundred KB) are usually hover previews, not the full video; the picture helps tell them apart.
@@ -125,8 +127,8 @@ Open it from the camera icon at the top of the **Library**. Photos and videos ar
 Turn it on at **Settings › App lock**.
 
 - **PIN:** set a PIN (4+ digits) to lock the app. It's needed every time the app opens or comes back from the background.
-- **Device unlock:** also unlock with your phone's fingerprint, face or PIN, if a screen lock is set.
-- **Decoy PIN:** an optional second PIN that opens the app with an empty-looking library, downloads and shorts, for when someone asks you to unlock it. Your real content is untouched and the real PIN still shows everything.
+- **Device unlock (optional):** the PIN pad shows first; tap the fingerprint key to also unlock with your phone's fingerprint, face or PIN, if a screen lock is set.
+- **Decoy PIN:** an optional second PIN that opens the app with an empty-looking library, downloads and download history, shorts, browser history and “Continue watching”, for when someone asks you to unlock it. Your real content is untouched and the real PIN still shows everything.
 - **Turn face-down to hide:** lay the phone face-down to jump out of the app and re-lock it.
 - **Block screenshots and recordings:** stops the app's own screens being captured, recorded or shared (this also blocks casting the app's screen). It's separate from the app lock and doesn't affect the app's own screen recorder.
 

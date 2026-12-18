@@ -25,7 +25,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,7 +58,8 @@ fun LockScreen(
     val shake = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) { if (biometricAvailable) onBiometric() }
+    // The PIN pad is shown first; fingerprint is offered as a choice (the fingerprint key below),
+    // not forced. This keeps the PIN meaningful instead of the device unlock popping up instantly.
 
     fun submit() {
         when (verifyPin(entry)) {
