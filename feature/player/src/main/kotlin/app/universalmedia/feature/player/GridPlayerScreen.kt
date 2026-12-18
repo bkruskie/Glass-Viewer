@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.VolumeOff
@@ -40,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -140,6 +143,8 @@ private fun GridPlayback(items: List<MediaItemEntity>, onClose: () -> Unit) {
     // Which tiles have their sound on. Start with the first tile only.
     var audioOn by remember(items) { mutableStateOf(setOf(0)) }
     var playingAll by remember { mutableStateOf(true) }
+    // Which tile, if any, is enlarged to full screen (the others keep playing in a strip).
+    var focused by remember(items) { mutableStateOf<Int?>(null) }
 
     DisposableEffect(players) {
         onDispose { players.forEach { it.release() } }
@@ -147,6 +152,19 @@ private fun GridPlayback(items: List<MediaItemEntity>, onClose: () -> Unit) {
     // Apply the audio selection.
     androidx.compose.runtime.LaunchedEffect(audioOn) {
         players.forEachIndexed { i, p -> p.volume = if (i in audioOn) 1f else 0f }
+    }
+    // Back collapses the enlarged view first, before leaving multi-view.
+    BackHandler(enabled = focused != null) { focused = null }
+
+    if (focused != null) {
+        FocusedView(
+            index = focused!!,
+            players = players,
+            items = items,
+            onBack = { focused = null },
+            onSwitch = { i -> focused = i; audioOn = setOf(i) },
+        )
+        return
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -164,7 +182,7 @@ private fun GridPlayback(items: List<MediaItemEntity>, onClose: () -> Unit) {
                             audioOn = index in audioOn,
                             soloed = audioOn == setOf(index),
                             modifier = Modifier.weight(1f).fillMaxSize().padding(2.dp),
-                            onTapSolo = { audioOn = setOf(index) },
+                            onTapSolo = { focused = index; audioOn = setOf(index) },
                             onToggleAudio = {
                                 audioOn = if (index in audioOn) audioOn - index else audioOn + index
                             },
@@ -189,6 +207,122 @@ private fun GridPlayback(items: List<MediaItemEntity>, onClose: () -> Unit) {
             Icon(Icons.Rounded.Close, contentDescription = "Close", tint = Color.White)
         }
     }
+}
+
+/**
+ * One video enlarged to fill the screen while the others keep playing in a strip below. Tap the
+ * big video to pause/resume, drag sideways to skip, drag up/down to change its volume, and tap a
+ * strip thumbnail to switch which one is enlarged. Back returns to the grid.
+ */
+@Composable
+private fun FocusedView(
+    index: Int,
+    players: List<ExoPlayer>,
+    items: List<MediaItemEntity>,
+    onBack: () -> Unit,
+    onSwitch: (Int) -> Unit,
+) {
+    val player = players[index]
+    var seekHint by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            AndroidView(
+                factory = { ctx ->
+                    PlayerView(ctx).apply {
+                        useController = false
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        this.player = player
+                        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    }
+                },
+                update = { it.player = player },
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .pointerInput(player) {
+                        androidx.compose.foundation.gestures.detectTapGestures {
+                            if (player.isPlaying) player.pause() else player.play()
+                        }
+                    }
+                    .pointerInput(player) {
+                        var horizontal = false
+                        var decided = false
+                        androidx.compose.foundation.gestures.detectDragGestures(
+                            onDragStart = { decided = false },
+                            onDragEnd = { seekHint = null },
+                            onDragCancel = { seekHint = null },
+                        ) { change, amount ->
+                            change.consume()
+                            if (!decided) {
+                                horizontal = kotlin.math.abs(amount.x) >= kotlin.math.abs(amount.y)
+                                decided = true
+                            }
+                            if (horizontal) {
+                                val dur = player.duration.coerceAtLeast(0)
+                                val pos = (player.currentPosition + (amount.x * 150).toLong()).coerceIn(0, dur)
+                                player.seekTo(pos)
+                                seekHint = formatClockMs(pos) + " / " + formatClockMs(dur)
+                            } else {
+                                val v = (player.volume - amount.y / 600f).coerceIn(0f, 1f)
+                                player.volume = v
+                                seekHint = "Volume " + (v * 100).toInt() + "%"
+                            }
+                        }
+                    },
+            )
+            IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart)) {
+                Icon(Icons.Rounded.CloseFullscreen, contentDescription = "Back to grid", tint = Color.White)
+            }
+            Text(
+                items[index].title,
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp, start = 48.dp, end = 16.dp)
+                    .background(Color.Black.copy(alpha = 0.4f)).padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+            seekHint?.let {
+                Text(
+                    it,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.align(Alignment.Center)
+                        .background(Color.Black.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
+        // The other videos keep playing in a strip; tap one to enlarge it instead.
+        Row(Modifier.fillMaxWidth().height(96.dp)) {
+            items.indices.filter { it != index }.forEach { i ->
+                Box(
+                    Modifier.weight(1f).fillMaxSize().padding(2.dp).background(Color.Black).clickable { onSwitch(i) },
+                ) {
+                    AndroidView(
+                        factory = { ctx ->
+                            PlayerView(ctx).apply {
+                                useController = false
+                                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
+                                this.player = players[i]
+                                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                            }
+                        },
+                        update = { it.player = players[i] },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun formatClockMs(ms: Long): String {
+    val t = ms / 1000
+    return if (t >= 3600) "%d:%02d:%02d".format(t / 3600, (t % 3600) / 60, t % 60)
+    else "%d:%02d".format(t / 60, t % 60)
 }
 
 @Composable
