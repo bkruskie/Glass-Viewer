@@ -75,7 +75,7 @@ When a video can't be saved — protected by DRM, or behind a sign-in or paywall
 
 ## Multi-view: watch several at once
 
-The grid icon at the top of the **Library** opens Multi-view. Pick 2–4 videos and they play together in a grid. One tile carries the sound; tap another tile to switch the sound to it, or use a tile's speaker button to turn its sound on as well and mix. Play or pause them all with the bottom button. The **layout button** (top right) switches between Grid, Stacked, Side by side and Spotlight, and can add a swipeable **Shorts pane** as one of the panels. Each video keeps its own speaker button, so you can turn sound on for any of them (and mix). Tap a tile to enlarge it to full screen while the others keep playing in a strip below: drag sideways on the big video to skip, drag up/down to change its volume, tap it to pause, and tap a strip thumbnail to switch which one is enlarged. Back returns to the grid. Four at once is demanding; if a phone can't keep up, use fewer tiles or lower-quality videos.
+The grid icon at the top of the **Library** opens Multi-view. Pick 2–4 videos and they play together in a grid. One tile carries the sound; tap another tile to switch the sound to it, or use a tile's speaker button to turn its sound on as well and mix. Play or pause them all with the bottom button. The **layout button** (top right) switches between Grid, Stacked, Side by side and Spotlight, and can add a swipeable **Shorts pane** as one of the panels. Each video keeps its own speaker button, so you can turn sound on for any of them (and mix). Tap a tile to enlarge it to full screen while the others keep playing in a strip below: drag sideways on the big video to skip, drag up/down to change its volume, tap it to pause, and tap a strip thumbnail to switch which one is enlarged. The speaker buttons stay available there too, and a mix you've set up is kept. Back returns to the grid. Leaving the app pauses everything; press play to carry on. Four at once is demanding; if a phone can't keep up, use fewer tiles or lower-quality videos.
 
 ## Connect: TVs
 
@@ -117,7 +117,8 @@ Only someone with that address can connect. Sharing stops when you tap Stop or a
 
 Open it from the camera icon at the top of the **Library**. Photos and videos are saved straight into the app's private library (a **Camera** folder), never your phone's camera roll, and carry no location data.
 
-- **Photo / Video** switch above the shutter.
+- **Photo / Video** switch above the shutter. Tap a photo or GIF in the Library to view it full screen; pinch to zoom.
+- If you leave the camera while filming, what was filmed so far is saved.
 - **Video:** tap to start, tap to stop; pause and resume while recording; mute the mic before you start.
 - **Switch camera** (front/back), **flash**, **grid**, and a **self-timer** (3 or 10 seconds).
 - **Tap** the preview to focus; **pinch** to zoom.
@@ -128,8 +129,8 @@ Turn it on at **Settings › App lock**.
 
 - **PIN:** set a PIN (4+ digits) to lock the app. It's needed every time the app opens or comes back from the background.
 - **Device unlock (optional):** the PIN pad shows first; tap the fingerprint key to also unlock with your phone's fingerprint, face or PIN, if a screen lock is set.
-- **Decoy PIN:** an optional second PIN that opens the app with an empty-looking library, downloads and download history, shorts, browser history and “Continue watching”, for when someone asks you to unlock it. Your real content is untouched and the real PIN still shows everything.
-- **Turn face-down to hide:** lay the phone face-down to jump out of the app and re-lock it.
+- **Decoy PIN:** an optional second PIN that opens the app with an empty-looking library, downloads and download history, shorts, open browser tabs, bookmarks, browser history and “Continue watching”, for when someone asks you to unlock it. It also stops whatever was playing and hides the lock and privacy settings and library sharing. Your real content is untouched and the real PIN brings everything back, including your tabs.
+- **Turn face-down to hide:** lay the phone face-down to jump out of the app, pause what's playing and re-lock it.
 - **Block screenshots and recordings:** stops the app's own screens being captured, recorded or shared (this also blocks casting the app's screen). It's separate from the app lock and doesn't affect the app's own screen recorder.
 
 The PIN is stored only as a scrambled hash on the phone, never in readable form, and never leaves the device. If you forget it, clearing the app's data (or reinstalling) resets the lock, but that also removes the private library, so keep a backup.

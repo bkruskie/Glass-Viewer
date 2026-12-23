@@ -21,6 +21,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.foundation.background
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -53,6 +61,8 @@ class MainActivity : ComponentActivity() {
     private var locked by mutableStateOf(false)
     private var decoy by mutableStateOf(false)
     private var lockInitialized = false
+    /** Nothing private is even built until the first unlock. */
+    private var openedOnce by mutableStateOf(false)
     @Volatile private var lockEnabled = false
     @Volatile private var faceDownEnabled = false
     private var faceDownSince = 0L
@@ -68,42 +78,75 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleIntent(intent)
 
         setContent {
-            val settings by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
+            // Null until the saved settings are read. Showing defaults meanwhile would open the app
+            // unlocked, because the default is "no lock".
+            val loaded by container.settings.settings.collectAsStateWithLifecycle<AppSettings?>(null)
+            val settings = loaded
+            if (settings == null) {
+                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black))
+                return@setContent
+            }
+            if (!lockInitialized) {
+                lockEnabled = settings.appLockEnabled && settings.appLockPin != null
+                locked = lockEnabled
+                openedOnce = !lockEnabled
+                lockInitialized = true
+            }
             val pending by incomingUrl.collectAsStateWithLifecycle()
             val keyguard = remember { getSystemService(android.app.KeyguardManager::class.java) }
             // Device unlock (fingerprint / face / PIN) via the system prompt; no FragmentActivity needed.
             val confirmCredential = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-                if (r.resultCode == android.app.Activity.RESULT_OK) { decoy = false; locked = false }
+                if (r.resultCode == android.app.Activity.RESULT_OK) { decoy = false; openedOnce = true; locked = false }
             }
 
-            // Keep the lock in step with settings; lock on first load when enabled.
+            // Keep the lock in step with settings.
             LaunchedEffect(settings.appLockEnabled, settings.appLockPin) {
                 lockEnabled = settings.appLockEnabled && settings.appLockPin != null
-                if (!lockInitialized) {
-                    locked = lockEnabled
-                    lockInitialized = true
-                }
-                if (!lockEnabled) locked = false
+                if (!lockEnabled) { openedOnce = true; locked = false }
             }
             // Block screenshots/recordings of the app when asked.
             LaunchedEffect(settings.secureScreen) {
                 if (settings.secureScreen) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
             }
-            faceDownEnabled = settings.faceDownHide && lockEnabled
+            // Start or stop watching as soon as the setting is known or changed, not only on the next resume.
+            val watchFaceDown = settings.faceDownHide && settings.appLockEnabled && settings.appLockPin != null
+            LaunchedEffect(watchFaceDown) {
+                faceDownEnabled = watchFaceDown
+                stopFaceDownWatch()
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) startFaceDownWatch()
+            }
 
             UniversalMediaTheme(pureBlack = settings.pureBlackTheme) {
                 Box(Modifier.fillMaxSize()) {
-                CompositionLocalProvider(LocalDecoyMode provides decoy) {
-                    UniversalMediaRoot(
-                        container = container,
-                        webViewPool = webViewPool,
-                        incomingUrl = pending,
-                        onIncomingConsumed = { incomingUrl.value = null },
-                        inPictureInPicture = inPictureInPicture,
-                    )
+                if (openedOnce) {
+                    CompositionLocalProvider(LocalDecoyMode provides decoy) {
+                        // Switching between the real and decoy view starts the screens over, so nothing
+                        // that was open (a dialog, Multi-view, a sheet) carries across.
+                        key(decoy) {
+                            UniversalMediaRoot(
+                                container = container,
+                                webViewPool = webViewPool,
+                                incomingUrl = pending,
+                                onIncomingConsumed = { incomingUrl.value = null },
+                                inPictureInPicture = inPictureInPicture,
+                            )
+                        }
+                    }
                 }
                 if (locked) {
+                    // Covers the app itself; the lock's own window (below) also covers open menus and
+                    // sheets, which Android draws above the app.
+                    Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background))
+                    Dialog(
+                        onDismissRequest = { moveTaskToBack(true) }, // Back leaves the app, never the lock
+                        properties = DialogProperties(
+                            dismissOnBackPress = true,
+                            dismissOnClickOutside = false,
+                            usePlatformDefaultWidth = false,
+                            decorFitsSystemWindows = false,
+                        ),
+                    ) {
                     LockScreen(
                         verifyPin = { pin ->
                             when {
@@ -118,14 +161,24 @@ class MainActivity : ComponentActivity() {
                             val intent = keyguard?.createConfirmDeviceCredentialIntent("Unlock", "Confirm it's you to open")
                             if (intent != null) runCatching { confirmCredential.launch(intent) }
                         },
-                        onUnlock = { isDecoy ->
-                            decoy = isDecoy
-                            locked = false
-                        },
+                        onUnlock = { isDecoy -> if (isDecoy) openDecoy() else { decoy = false; openedOnce = true; locked = false } },
                     )
+                    }
                 }
                 }
             }
+        }
+    }
+
+    /** Clears what was playing or open first, and only then lifts the lock. */
+    private fun openDecoy() {
+        container.playback.stop()
+        webViewPool.exitFullscreen()
+        decoy = true
+        openedOnce = true
+        lifecycleScope.launch {
+            delay(200)
+            if (decoy) locked = false // leaving the app meanwhile resets decoy, and it stays locked
         }
     }
 
@@ -166,6 +219,7 @@ class MainActivity : ComponentActivity() {
                     faceDownSince = 0L
                     locked = true
                     decoy = false
+                    container.playback.player.pause() // hiding should also be silent
                     moveTaskToBack(true)
                 }
             } else {
@@ -215,6 +269,14 @@ class MainActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPictureInPicture = isInPictureInPictureMode
+        // The little window was closed (not expanded): stop playing, and lock like any other exit.
+        if (!isInPictureInPictureMode && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            container.playback.player.pause()
+            if (lockEnabled) {
+                locked = true
+                decoy = false
+            }
+        }
     }
 
     override fun onDestroy() {

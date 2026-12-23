@@ -90,7 +90,12 @@ fun ShortsScreen(
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     var shuffled by remember { mutableStateOf(false) }
-    val order = remember(items, shuffled) { if (shuffled) items.shuffled() else items }
+    // The shuffle keeps its order while the library updates behind it (a new picture or length
+    // arriving would otherwise reshuffle everything and restart the video).
+    val seed = remember(shuffled) { System.nanoTime() }
+    val order = remember(items, seed) {
+        if (shuffled) items.sortedBy { kotlin.random.Random(seed xor (it.id * 0x5DEECE66DL)).nextInt() } else items
+    }
     var picking by remember { mutableStateOf(false) }
     var muted by remember { mutableStateOf(false) }
 
@@ -100,6 +105,7 @@ fun ShortsScreen(
             playWhenReady = true
         }
     }
+    PauseInBackground(remember(player) { listOf(player) })
     DisposableEffect(Unit) { onDispose { player.release() } }
     LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f }
 
@@ -120,14 +126,15 @@ fun ShortsScreen(
         } else {
             val pager = rememberPagerState { order.size }
             // Play whichever video has settled on screen.
-            LaunchedEffect(pager.settledPage, order) {
-                val item = order.getOrNull(pager.settledPage) ?: return@LaunchedEffect
-                player.setMediaItem(MediaItem.fromUri(Uri.parse(item.uri)))
+            val shownUri = order.getOrNull(pager.settledPage)?.uri
+            LaunchedEffect(shownUri) {
+                if (shownUri == null) return@LaunchedEffect
+                player.setMediaItem(MediaItem.fromUri(Uri.parse(shownUri)))
                 player.prepare()
                 player.play()
             }
             VerticalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
-                val item = order[page]
+                val item = order.getOrNull(page) ?: return@VerticalPager
                 val current = page == pager.settledPage
                 ShortPage(item, if (current) player else null)
             }
@@ -229,14 +236,22 @@ fun ShortsScreen(
 
 @Composable
 private fun ShortPage(item: MediaItemEntity, player: ExoPlayer?) {
+    // Follows the player itself, so it's also right after the app was left and paused it.
     var paused by remember(item.id) { mutableStateOf(false) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { paused = !playWhenReady }
+        }
+        paused = player?.playWhenReady == false
+        player?.addListener(listener)
+        onDispose { player?.removeListener(listener) }
+    }
     Box(
         Modifier
             .fillMaxSize()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = player != null) {
                 val p = player ?: return@clickable
-                if (p.isPlaying) p.pause() else p.play()
-                paused = !p.playWhenReady
+                if (p.playWhenReady) p.pause() else p.play()
             },
     ) {
         // The preview picture shows while a page is sliding in, before its video starts.

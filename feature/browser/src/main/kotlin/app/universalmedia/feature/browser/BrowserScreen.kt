@@ -127,7 +127,9 @@ fun BrowserScreen(
     onSaveAll: (List<DetectedMedia>) -> Unit = {},
     onPlay: (DetectedMedia, MediaVariant?) -> Unit = { _, _ -> },
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val realState by viewModel.uiState.collectAsStateWithLifecycle()
+    // Opened with the decoy PIN: no bookmarks or history anywhere.
+    val state = if (app.universalmedia.core.ui.LocalDecoyMode.current) realState.copy(bookmarks = emptyList(), history = emptyList()) else realState
     val tab = state.activeTab
     var sheet by rememberSaveable { mutableStateOf(BrowserSheet.NONE) }
     val webView = remember(tab.id) {
@@ -138,10 +140,11 @@ fun BrowserScreen(
         }
     }
 
-    // Pause timers and media of a page that is not on screen.
-    DisposableEffect(webView) {
-        webView.onResume()
-        onDispose { webView.onPause() }
+    // Pause timers and media of a page that is not on screen: another tab or section, the start
+    // page on top of it, or the app left or locked.
+    androidx.lifecycle.compose.LifecycleStartEffect(webView, tab.isStartPage) {
+        if (tab.isStartPage) webView.onPause() else webView.onResume()
+        onStopOrDispose { webView.onPause() }
     }
 
     // Keep WebViews in sync with open tabs and settings.

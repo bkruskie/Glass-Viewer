@@ -15,6 +15,8 @@ import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /**
@@ -30,8 +32,11 @@ internal object MediaPreview {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
     private val misses = java.util.Collections.synchronizedSet(mutableSetOf<String>())
-    // Frame grabbing can block on slow servers; give it its own threads and a time limit.
-    private val pool = Executors.newFixedThreadPool(2)
+    // Frame grabbing can block on slow servers; give it its own threads and a time limit. Turns are
+    // taken before the clock starts: with a queue, cards further down timed out while still waiting
+    // and never got a picture.
+    private val pool = Executors.newCachedThreadPool()
+    private val turns = Semaphore(2)
 
     fun cached(item: DetectedMedia): Bitmap? = cache.get(key(item))
 
@@ -47,8 +52,8 @@ internal object MediaPreview {
         // own picture; fall back to a declared image, then to a placeholder. Loaded lazily per
         // visible card and cached, with only two running at once.
         val canFrame = item.format.kind == MediaKind.VIDEO || item.format.kind == MediaKind.STREAM_MANIFEST
-        val bitmap = (if (canFrame) frameOf(item, headers) else null)
-            ?: item.thumbnailUrl?.let { image(it, headers) }
+        val bitmap = (if (canFrame) turns.withPermit { frameOf(item, headers) } else null)
+            ?: item.thumbnailUrl?.let { image(it, imageHeaders(it, headers)) }
         if (bitmap != null) cache.put(key, bitmap) else misses += key
         bitmap
     }
@@ -57,6 +62,12 @@ internal object MediaPreview {
         runCatching { WebSettings.getDefaultUserAgent(context) }.getOrNull()?.let { put("User-Agent", it) }
         item.pageUrl?.let { put("Referer", it) }
         runCatching { CookieManager.getInstance().getCookie(item.mediaUrl) }.getOrNull()?.let { put("Cookie", it) }
+    }
+
+    /** Pictures often live on another server: send it its own cookies, never the video site's. */
+    private fun imageHeaders(url: String, headers: Map<String, String>): Map<String, String> = buildMap {
+        putAll(headers - "Cookie")
+        runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()?.let { put("Cookie", it) }
     }
 
     private fun frameOf(item: DetectedMedia, headers: Map<String, String>): Bitmap? {

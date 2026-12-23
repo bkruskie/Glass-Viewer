@@ -84,7 +84,8 @@ fun StorageCleanerSheet(
     onDeleteFiles: (List<MediaItemEntity>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val rows by androidx.compose.runtime.produceState<List<MediaItemEntity>?>(null) { value = viewModel.largest(60) }
+    val decoy = app.universalmedia.core.ui.LocalDecoyMode.current
+    val rows by androidx.compose.runtime.produceState<List<MediaItemEntity>?>(null) { value = if (decoy) emptyList() else viewModel.largest(60) }
     var selected by remember { mutableStateOf(setOf<Long>()) }
     var confirm by remember { mutableStateOf(false) }
 

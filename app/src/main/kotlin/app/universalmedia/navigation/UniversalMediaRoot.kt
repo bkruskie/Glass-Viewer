@@ -144,6 +144,10 @@ fun UniversalMediaRoot(
         ),
     )
 
+    // Opened with the decoy PIN: the browser gets its own fresh tabs; the real ones come back later.
+    val decoyMode = LocalDecoyMode.current
+    remember(decoyMode) { browserViewModel.setDecoy(decoyMode); decoyMode }
+
     // ---- Saving media -------------------------------------------------------------
     val scope = rememberCoroutineScope()
     var duplicate by remember { mutableStateOf<Pair<DetectedMedia, MediaVariant?>?>(null) }
@@ -217,15 +221,17 @@ fun UniversalMediaRoot(
     val playingNow by playback.current.collectAsStateWithLifecycle()
 
     // When a download finishes while the app is open, ask how to watch it.
-    val allDownloads by remember(container) { container.downloads.observe() }.collectAsStateWithLifecycle(emptyList())
+    val allDownloads by remember(container) { container.downloads.observe() }.collectAsStateWithLifecycle<List<DownloadEntity>?>(null)
     var seenCompleted by remember { mutableStateOf<Set<String>?>(null) }
     var finishedPrompt by remember { mutableStateOf<DownloadEntity?>(null) }
     val downloadSnackbar = remember { androidx.compose.material3.SnackbarHostState() }
     LaunchedEffect(allDownloads) {
-        val done = allDownloads.filter { it.status == DownloadStatus.COMPLETED.name }.map { it.id }.toSet()
+        // Null until the list is read; treating that as "none" announced an old download at every start.
+        val list = allDownloads ?: return@LaunchedEffect
+        val done = list.filter { it.status == DownloadStatus.COMPLETED.name }.map { it.id }.toSet()
         val before = seenCompleted
-        if (before != null) {
-            allDownloads.firstOrNull { it.id in done && it.id !in before && it.destinationUri != null }
+        if (before != null && !decoyMode) {
+            list.firstOrNull { it.id in done && it.id !in before && it.destinationUri != null }
                 ?.let { finishedPrompt = it }
         }
         seenCompleted = done
@@ -255,7 +261,7 @@ fun UniversalMediaRoot(
             snackbarHost = { androidx.compose.material3.SnackbarHost(downloadSnackbar) },
             bottomBar = {
                 Column {
-                if (showBottomBar && destination?.route != TopDestination.CONNECT.route) {
+                if (showBottomBar && !decoyMode && destination?.route != TopDestination.CONNECT.route) {
                     app.universalmedia.feature.connect.TvRemoteBar(container.cast) {
                         navController.navigateTopLevel(TopDestination.CONNECT.route)
                     }
@@ -422,7 +428,14 @@ fun UniversalMediaRoot(
                                 ),
                             )
                         },
-                        onPlayList = { name, items, start ->
+                        onPlayList = { name, all, startAt ->
+                            // Photos and GIFs live in the library too, but can't be played in a list.
+                            val items = all.filter { it.mimeType?.startsWith("image") != true }
+                            val start = items.indexOfFirst { it.id == all.getOrNull(startAt)?.id }.coerceAtLeast(0)
+                            if (items.isEmpty()) {
+                                Toast.makeText(context, "Nothing here to play", Toast.LENGTH_SHORT).show()
+                                return@LibraryScreen
+                            }
                             playback.playQueue(
                                 name,
                                 items.mapIndexed { i, item ->
@@ -486,7 +499,7 @@ fun UniversalMediaRoot(
                     val decoyNow = LocalDecoyMode.current
                     val all by remember { container.database.mediaItemDao().observeAll() }.collectAsStateWithLifecycle(emptyList())
                     val videos = remember(all, decoyNow) {
-                        if (decoyNow) emptyList() else all.filter { it.mimeType?.startsWith("audio") != true }
+                        if (decoyNow) emptyList() else all.filter { it.mimeType?.startsWith("audio") != true && it.mimeType?.startsWith("image") != true }
                     }
                     app.universalmedia.feature.player.GridPlayerScreen(
                         videos = videos,
@@ -494,12 +507,12 @@ fun UniversalMediaRoot(
                     )
                 }
                 composable(CAMERA_ROUTE) {
-                    val scope = rememberCoroutineScope()
                     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
                     app.universalmedia.feature.camera.CameraScreen(
                         onClose = { navController.popBackStack() },
                         onCaptured = { capture ->
-                            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            // App-wide scope: a recording can finish just after this screen closes, and must still be kept.
+                            container.appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
                                 val dao = container.database.mediaItemDao()
                                 val now = System.currentTimeMillis()
                                 val size = runCatching {

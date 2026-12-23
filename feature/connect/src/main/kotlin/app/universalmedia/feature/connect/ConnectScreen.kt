@@ -108,6 +108,8 @@ fun ConnectScreen(
     val searching by cast.searching.collectAsStateWithLifecycle()
     val tvAddress by cast.tvBrowserAddress.collectAsStateWithLifecycle()
     val networkTvs by cast.networkTvs.collectAsStateWithLifecycle()
+    // Opened with the decoy PIN: nothing here may show or share the real library.
+    val decoy = app.universalmedia.core.ui.LocalDecoyMode.current
     var pickFor by remember { mutableStateOf<CastDevice?>(null) }
     var openInfo by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -145,7 +147,7 @@ fun ConnectScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 24.dp),
         ) {
-            active?.let { NowCasting(it, cast) }
+            if (!decoy) active?.let { NowCasting(it, cast) }
 
             pendingItem?.let {
                 Text(
@@ -205,9 +207,9 @@ fun ConnectScreen(
 
             SectionHeader("More ways")
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                LibraryShareCard(libraryShare, mediaItemDao, converter)
+                if (!decoy) LibraryShareCard(libraryShare, mediaItemDao, converter)
                 ScreenRecordCard()
-                TransferCard(transfer)
+                if (!decoy) TransferCard(transfer)
                 moreWays.forEach { card ->
                     FeatureCard(card.icon, card.title, card.subtitle, onClick = { openInfo = card.key })
                 }
@@ -302,7 +304,9 @@ private fun PickMediaSheet(
     onPick: (CastItem) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val library by remember(mediaItemDao) { mediaItemDao.observeAll() }.collectAsStateWithLifecycle(emptyList())
+    val saved by remember(mediaItemDao) { mediaItemDao.observeAll() }.collectAsStateWithLifecycle(emptyList())
+    val decoy = app.universalmedia.core.ui.LocalDecoyMode.current
+    val library = if (decoy) emptyList() else saved.filter { it.mimeType?.startsWith("image") != true }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
         Text(
             "Play on ${device.name}",

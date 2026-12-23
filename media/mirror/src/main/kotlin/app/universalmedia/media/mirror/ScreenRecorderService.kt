@@ -59,7 +59,7 @@ class ScreenRecorderService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            stopRecording(null)
+            if (outFile == null) stopSelf() else stopRecording(null)
             return START_NOT_STICKY
         }
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Activity.RESULT_CANCELED) ?: Activity.RESULT_CANCELED
@@ -141,8 +141,11 @@ class ScreenRecorderService : Service() {
     }
 
     private fun stopRecording(error: String?) {
-        val file = outFile
-        runCatching { recorder?.stop() }
+        // Ending the capture calls back into here a second time; without this the recording was
+        // saved to the library twice.
+        val file = outFile ?: return
+        outFile = null
+        val complete = runCatching { recorder?.stop() }.isSuccess
         runCatching { recorder?.reset() }
         runCatching { recorder?.release() }
         recorder = null
@@ -152,13 +155,13 @@ class ScreenRecorderService : Service() {
         projection = null
 
         if (error != null) {
-            file?.delete()
+            file.delete()
             ScreenRecordState.mutable.value = ScreenRecordStatus.Failed(error)
-        } else if (file != null && file.exists() && file.length() > 0) {
+        } else if (complete && file.length() > 0) {
             val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
             ScreenRecordState.mutable.value = ScreenRecordStatus.Finished(uri.toString(), title)
         } else {
-            file?.delete()
+            file.delete()
             ScreenRecordState.mutable.value = ScreenRecordStatus.Failed("The recording was empty.")
         }
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -166,6 +169,15 @@ class ScreenRecorderService : Service() {
     }
 
     private fun fail(reason: String) {
+        // Let go of anything a half-finished start left behind.
+        outFile?.delete()
+        outFile = null
+        runCatching { virtualDisplay?.release() }
+        virtualDisplay = null
+        runCatching { recorder?.release() }
+        recorder = null
+        runCatching { projection?.stop() }
+        projection = null
         ScreenRecordState.mutable.value = ScreenRecordStatus.Failed(reason)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

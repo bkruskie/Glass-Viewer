@@ -151,9 +151,17 @@ private fun GridPlayback(items: List<MediaItemEntity>, allVideos: List<MediaItem
     }
     // Which tiles have their sound on (any number can be on at once — tap each tile's speaker).
     var audioOn by remember(items) { mutableStateOf(setOf(0)) }
+    // Each tile's own volume (set by dragging in the enlarged view), kept when its sound is off.
+    var volumes by remember(items) { mutableStateOf(List(items.size) { 1f }) }
     var playingAll by remember { mutableStateOf(true) }
+    PauseInBackground(players) { playingAll = false }
     // Which tile, if any, is enlarged to full screen (the others keep playing in a strip).
     var focused by remember(items) { mutableStateOf<Int?>(null) }
+    // Enlarging keeps a mix the user has set up; with a single sound, the sound follows the enlarged tile.
+    fun enlarge(i: Int) {
+        audioOn = if (audioOn.size > 1) audioOn + i else setOf(i)
+        focused = i
+    }
     var layout by remember { mutableStateOf(GridLayout.GRID) }
     var showShorts by remember { mutableStateOf(false) }
     var layoutMenu by remember { mutableStateOf(false) }
@@ -165,8 +173,8 @@ private fun GridPlayback(items: List<MediaItemEntity>, allVideos: List<MediaItem
         onDispose { players.forEach { it.release() } }
     }
     // Apply the audio selection.
-    androidx.compose.runtime.LaunchedEffect(audioOn) {
-        players.forEachIndexed { i, p -> p.volume = if (i in audioOn) 1f else 0f }
+    androidx.compose.runtime.LaunchedEffect(audioOn, volumes) {
+        players.forEachIndexed { i, p -> p.volume = if (i in audioOn) volumes[i] else 0f }
     }
     // Back collapses the enlarged view first, before leaving multi-view.
     BackHandler(enabled = focused != null) { focused = null }
@@ -177,7 +185,14 @@ private fun GridPlayback(items: List<MediaItemEntity>, allVideos: List<MediaItem
             players = players,
             items = items,
             onBack = { focused = null },
-            onSwitch = { i -> focused = i; audioOn = setOf(i) },
+            onSwitch = { i -> enlarge(i) },
+            audioOn = audioOn,
+            onToggleAudio = { i -> audioOn = if (i in audioOn) audioOn - i else audioOn + i },
+            volumes = volumes,
+            onVolume = { i, v ->
+                volumes = volumes.toMutableList().also { it[i] = v }
+                if (v > 0f) audioOn = audioOn + i
+            },
         )
         return
     }
@@ -192,13 +207,13 @@ private fun GridPlayback(items: List<MediaItemEntity>, allVideos: List<MediaItem
                     audioOn = index in audioOn,
                     soloed = focused == index,
                     modifier = m,
-                    onTapSolo = { focused = index; audioOn = setOf(index) },
+                    onTapSolo = { enlarge(index) },
                     onToggleAudio = { audioOn = if (index in audioOn) audioOn - index else audioOn + index },
                 )
             }
         }
         if (showShorts && shorts.isNotEmpty()) {
-            add { m -> MiniShortsPane(shorts, m) }
+            add { m -> MiniShortsPane(shorts, playingAll, m) }
         }
     }
 
@@ -273,25 +288,27 @@ private fun PaneLayout(panes: List<@Composable (Modifier) -> Unit>, layout: Grid
 
 /** A compact, swipeable Shorts feed that lives inside one grid pane. Muted by default. */
 @Composable
-private fun MiniShortsPane(shorts: List<MediaItemEntity>, modifier: Modifier) {
+private fun MiniShortsPane(shorts: List<MediaItemEntity>, playing: Boolean, modifier: Modifier) {
     val context = LocalContext.current
     var muted by remember { mutableStateOf(true) }
     val player = remember {
         ExoPlayer.Builder(context).build().apply {
             repeatMode = Player.REPEAT_MODE_ONE
-            playWhenReady = true
             volume = 0f
         }
     }
+    // Follows "Play or pause all", which also turns off when the app is left.
+    androidx.compose.runtime.LaunchedEffect(playing) { player.playWhenReady = playing }
+    PauseInBackground(remember(player) { listOf(player) })
     DisposableEffect(Unit) { onDispose { player.release() } }
     androidx.compose.runtime.LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f }
 
     val pager = androidx.compose.foundation.pager.rememberPagerState { shorts.size }
-    androidx.compose.runtime.LaunchedEffect(pager.settledPage) {
-        val item = shorts.getOrNull(pager.settledPage) ?: return@LaunchedEffect
-        player.setMediaItem(MediaItem.fromUri(Uri.parse(item.uri)))
+    val shownUri = shorts.getOrNull(pager.settledPage)?.uri
+    androidx.compose.runtime.LaunchedEffect(shownUri) {
+        if (shownUri == null) return@LaunchedEffect
+        player.setMediaItem(MediaItem.fromUri(Uri.parse(shownUri)))
         player.prepare()
-        player.play()
     }
 
     Box(modifier.background(Color.Black)) {
@@ -341,8 +358,15 @@ private fun FocusedView(
     items: List<MediaItemEntity>,
     onBack: () -> Unit,
     onSwitch: (Int) -> Unit,
+    audioOn: Set<Int>,
+    onToggleAudio: (Int) -> Unit,
+    volumes: List<Float>,
+    onVolume: (Int, Float) -> Unit,
 ) {
     val player = players[index]
+    // The drag handler outlives recompositions, so it reads the latest values through these.
+    val currentVolume by androidx.compose.runtime.rememberUpdatedState(if (index in audioOn) volumes[index] else 0f)
+    val setVolume by androidx.compose.runtime.rememberUpdatedState(onVolume)
     var seekHint by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -366,11 +390,12 @@ private fun FocusedView(
                             if (player.isPlaying) player.pause() else player.play()
                         }
                     }
-                    .pointerInput(player) {
+                    .pointerInput(player, index) {
                         var horizontal = false
                         var decided = false
+                        var level = 0f
                         detectDragGestures(
-                            onDragStart = { decided = false },
+                            onDragStart = { decided = false; level = currentVolume },
                             onDragEnd = { seekHint = null },
                             onDragCancel = { seekHint = null },
                         ) { change, amount ->
@@ -380,14 +405,16 @@ private fun FocusedView(
                                 decided = true
                             }
                             if (horizontal) {
-                                val dur = player.duration.coerceAtLeast(0)
-                                val pos = (player.currentPosition + (amount.x * 150).toLong()).coerceIn(0, dur)
-                                player.seekTo(pos)
-                                seekHint = formatClockMs(pos) + " / " + formatClockMs(dur)
+                                val dur = player.duration
+                                if (dur > 0) { // length still unknown while loading: don't jump to the start
+                                    val pos = (player.currentPosition + (amount.x * 150).toLong()).coerceIn(0L, dur)
+                                    player.seekTo(pos)
+                                    seekHint = formatClockMs(pos) + " / " + formatClockMs(dur)
+                                }
                             } else {
-                                val v = (player.volume - amount.y / 600f).coerceIn(0f, 1f)
-                                player.volume = v
-                                seekHint = "Volume " + (v * 100).toInt() + "%"
+                                level = (level - amount.y / 600f).coerceIn(0f, 1f)
+                                setVolume(index, level)
+                                seekHint = "Volume " + (level * 100).toInt() + "%"
                             }
                         }
                     },
@@ -395,6 +422,7 @@ private fun FocusedView(
             IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart)) {
                 Icon(Icons.Rounded.CloseFullscreen, contentDescription = "Back to grid", tint = Color.White)
             }
+            SoundButton(index in audioOn, Modifier.align(Alignment.BottomEnd)) { onToggleAudio(index) }
             Text(
                 items[index].title,
                 color = Color.White,
@@ -433,9 +461,21 @@ private fun FocusedView(
                         update = { it.player = players[i] },
                         modifier = Modifier.fillMaxSize(),
                     )
+                    SoundButton(i in audioOn, Modifier.align(Alignment.BottomEnd)) { onToggleAudio(i) }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SoundButton(on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = modifier) {
+        Icon(
+            if (on) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+            contentDescription = if (on) "Turn sound off" else "Turn sound on",
+            tint = if (on) MaterialTheme.colorScheme.primary else Color.White,
+        )
     }
 }
 

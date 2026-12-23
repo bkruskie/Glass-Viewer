@@ -106,7 +106,9 @@ fun SettingsScreen(
                 .navigationBarsPadding()
                 .padding(bottom = 32.dp),
         ) {
-            if (privacy != null) {
+            // Opened with the decoy PIN: don't show (or let anyone change) the lock or what's hidden.
+            val decoy = app.universalmedia.core.ui.LocalDecoyMode.current
+            if (privacy != null && !decoy) {
                 SectionHeader("Privacy")
                 PrivacySection(
                     privateStorage = settings.privateStorage,
@@ -117,8 +119,8 @@ fun SettingsScreen(
                 )
             }
 
-            SectionHeader("App lock")
-            AppLockSection(
+            if (!decoy) SectionHeader("App lock")
+            if (!decoy) AppLockSection(
                 settings = settings,
                 update = { transform -> update(transform) },
                 canBiometric = remember {

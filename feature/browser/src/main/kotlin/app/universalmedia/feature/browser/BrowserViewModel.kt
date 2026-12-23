@@ -88,6 +88,21 @@ class BrowserViewModel(
 
     private val session = MutableStateFlow(newTab().let { Session(listOf(it), it.id) })
 
+    /** The real tabs, put aside while the app is open with the decoy PIN. */
+    private var realSession: Session? = null
+
+    /** With the decoy PIN the browser starts with one empty tab; the real tabs return afterwards. */
+    fun setDecoy(on: Boolean) {
+        val saved = realSession
+        if (on && saved == null) {
+            realSession = session.value
+            session.value = newTab().let { Session(listOf(it), it.id) }
+        } else if (!on && saved != null) {
+            session.value = saved
+            realSession = null
+        }
+    }
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
     /** One-off user-facing notices (e.g. "Sign-in required"), shown as toasts. */

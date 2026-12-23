@@ -365,7 +365,15 @@ private fun startRecording(
     }
     return controller.startRecording(output, audio, ContextCompat.getMainExecutor(context)) { event ->
         if (event is VideoRecordEvent.Finalize) {
-            if (event.hasError()) {
+            // Leaving the camera, locking the phone or running out of space ends a recording with an
+            // "error", but what was filmed up to then is complete and must be kept.
+            val usable = !event.hasError() || event.error in setOf(
+                VideoRecordEvent.Finalize.ERROR_SOURCE_INACTIVE,
+                VideoRecordEvent.Finalize.ERROR_INSUFFICIENT_STORAGE,
+                VideoRecordEvent.Finalize.ERROR_FILE_SIZE_LIMIT_REACHED,
+                VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED,
+            )
+            if (!usable || file.length() == 0L) {
                 file.delete()
                 done(null)
             } else {

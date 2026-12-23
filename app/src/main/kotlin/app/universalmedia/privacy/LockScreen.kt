@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,13 +62,21 @@ fun LockScreen(
     // The PIN pad is shown first; fingerprint is offered as a choice (the fingerprint key below),
     // not forced. This keeps the PIN meaningful instead of the device unlock popping up instantly.
 
+    // Let the pad (and its message) come back by itself when the pause is over.
+    LaunchedEffect(pausedUntil) {
+        if (pausedUntil > 0L) {
+            delay((pausedUntil - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+            pausedUntil = 0L
+        }
+    }
+
     fun submit() {
         when (verifyPin(entry)) {
             PinResult.REAL -> onUnlock(false)
             PinResult.DECOY -> onUnlock(true)
             PinResult.WRONG -> {
                 wrongTries++
-                if (wrongTries % 5 == 0) pausedUntil = System.currentTimeMillis() + 30_000
+                if (wrongTries % 5 == 0) pausedUntil = android.os.SystemClock.elapsedRealtime() + 30_000
                 entry = ""
                 scope.launch {
                     shake.snapTo(0f)
@@ -80,7 +89,7 @@ fun LockScreen(
     }
 
     fun press(d: String) {
-        if (System.currentTimeMillis() < pausedUntil) return
+        if (pausedUntil > 0L) return
         if (entry.length >= 12) return
         entry += d
     }
@@ -112,7 +121,7 @@ fun LockScreen(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            val paused = System.currentTimeMillis() < pausedUntil
+            val paused = pausedUntil > 0L
             Text(
                 if (paused) "Too many tries. Wait a moment." else " ",
                 style = MaterialTheme.typography.labelMedium,

@@ -27,6 +27,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -161,7 +164,7 @@ class LibraryViewModel(
                 LibraryFilter.FAVORITES -> item.isFavorite
             }
             matchesFilter && (shownFolder == null || item.folder == shownFolder) &&
-                (q.isBlank() || item.title.contains(q.trim(), ignoreCase = true))
+                (q.isBlank() || listOf(item.title, item.tags, item.note).any { it?.contains(q.trim(), ignoreCase = true) == true })
         }
         val sorted = when (order) {
             LibrarySort.NEWEST -> filtered
@@ -175,13 +178,24 @@ class LibraryViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())
 
     init {
-        makeMissingThumbnails()
+        // Whenever something new arrives without a length or picture (a recording, clip, photo),
+        // not only at startup: Shorts and sorting by length need it straight away.
+        viewModelScope.launch {
+            dao.observeAll()
+                .map { all -> all.filter { it.durationMs == null || it.thumbnailPath == null }.map { it.id } }
+                .distinctUntilChanged()
+                .conflate()
+                .collect { missing ->
+                    if (missing.isEmpty()) return@collect
+                    runCatching { fillMissingDurations() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                    runCatching { makeMissingThumbnails() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                }
+        }
     }
 
-    /** Creates preview images for items that don't have one yet (older items, imports). */
     /** Fills in lengths the phone couldn't read when the file was saved (common for .ts streams). */
-    private fun fillMissingDurations() {
-        viewModelScope.launch(Dispatchers.IO) {
+    private suspend fun fillMissingDurations() {
+        withContext(Dispatchers.IO) {
             while (true) {
                 val batch = dao.withoutDuration(20)
                 if (batch.isEmpty()) break
@@ -223,9 +237,9 @@ class LibraryViewModel(
         return out.toByteArray()
     }
 
-    private fun makeMissingThumbnails() {
-        fillMissingDurations()
-        viewModelScope.launch {
+    /** Creates preview images for items that don't have one yet (older items, imports). */
+    private suspend fun makeMissingThumbnails() {
+        withContext(Dispatchers.IO) {
             while (true) {
                 val batch = dao.withoutThumbnail(20)
                 if (batch.isEmpty()) break

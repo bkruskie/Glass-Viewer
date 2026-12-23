@@ -127,6 +127,7 @@ fun LibraryScreen(
     var detailsFor by remember { mutableStateOf<MediaItemEntity?>(null) }
     var tagsFor by remember { mutableStateOf<MediaItemEntity?>(null) }
     var lowerQualityFor by remember { mutableStateOf<MediaItemEntity?>(null) }
+    var viewing by remember { mutableStateOf<MediaItemEntity?>(null) }
     var cleaning by remember { mutableStateOf(false) }
     var converting by remember { mutableStateOf(false) }
     var foldering by remember { mutableStateOf<MediaItemEntity?>(null) }
@@ -301,7 +302,7 @@ fun LibraryScreen(
                     items(state.items, key = { it.id }) { item ->
                         MediaRow(
                             item = item,
-                            onPlay = { onPlay(item) },
+                            onPlay = { if (item.mimeType?.startsWith("image") == true) viewing = item else onPlay(item) },
                             onOpen = { openExternally(context, item) },
                             onFavorite = { viewModel.toggleFavorite(item) },
                             onRemove = { viewModel.remove(item) },
@@ -355,6 +356,7 @@ fun LibraryScreen(
             onDismiss = { lowerQualityFor = null },
         )
     }
+    viewing?.let { item -> PictureViewer(item, onDismiss = { viewing = null }) }
     if (cleaning) {
         StorageCleanerSheet(
             viewModel = viewModel,

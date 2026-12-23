@@ -24,7 +24,7 @@ object Thumbnails {
 
     /** Creates the preview for [uri] and returns its file path, or null if none could be made. */
     suspend fun create(context: Context, uri: Uri, key: String, isAudio: Boolean): String? = withContext(Dispatchers.IO) {
-        val bitmap = (if (isAudio) coverArt(context, uri) else videoFrame(context, uri)) ?: return@withContext null
+        val bitmap = (if (isAudio) coverArt(context, uri) else picture(context, uri) ?: videoFrame(context, uri)) ?: return@withContext null
         val file = File(dir(context), "${key.filter { it.isLetterOrDigit() || it == '-' }.take(64)}.jpg")
         try {
             FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 82, it) }
@@ -34,6 +34,21 @@ object Thumbnails {
         } finally {
             bitmap.recycle()
         }
+    }
+
+    /** A small copy of a photo or GIF, the right way up; null when [uri] isn't a picture. */
+    private fun picture(context: Context, uri: Uri): Bitmap? {
+        if (Build.VERSION.SDK_INT < 28 || context.contentResolver.getType(uri)?.startsWith("image/") != true) return null
+        return runCatching {
+            android.graphics.ImageDecoder.decodeBitmap(
+                android.graphics.ImageDecoder.createSource(context.contentResolver, uri),
+            ) { decoder, info, _ ->
+                var sample = 1
+                while (maxOf(info.size.width, info.size.height) / (sample * 2) >= WIDTH) sample *= 2
+                decoder.setTargetSampleSize(sample)
+                decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        }.getOrNull()
     }
 
     private fun videoFrame(context: Context, uri: Uri): Bitmap? {
