@@ -68,7 +68,7 @@ sealed interface HlsPlaylist {
             return video.minWithOrNull(
                 compareBy<MediaVariant>(
                     { kotlin.math.abs((it.height ?: 0) - (height ?: it.height ?: 0)) },
-                    { kotlin.math.abs((it.bitrate ?: 0) - (bitrate ?: it.bitrate ?: 0)) },
+                    { kotlin.math.abs((it.bitrate ?: 0L) - (bitrate ?: it.bitrate ?: 0L)) },
                 ),
             )
         }
@@ -145,7 +145,7 @@ object HlsPlaylistParser {
             }
         }
         val sorted = variants.sortedWith(
-            compareByDescending<MediaVariant> { it.height ?: 0 }.thenByDescending { it.bitrate ?: 0 },
+            compareByDescending<MediaVariant> { it.height ?: 0 }.thenByDescending { it.bitrate ?: 0L },
         )
         return HlsPlaylist.Master(sorted, renditions, DrmSystems.merge(protections), audioGroups)
     }

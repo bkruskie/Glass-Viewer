@@ -76,7 +76,7 @@ class InternetArchiveAdapter(
         }.sortedWith(
             compareBy<MediaVariant> { it.audioOnly }
                 .thenByDescending { it.height ?: 0 }
-                .thenByDescending { it.estimatedBytes ?: 0 },
+                .thenByDescending { it.estimatedBytes ?: 0L },
         ).take(MAX_FILES)
 
         if (variants.isEmpty()) return ResolveResult.NotMedia

@@ -46,7 +46,7 @@ object DashManifestInspector {
                 audioOnly = audioOnly,
             )
         }.toList().sortedWith(
-            compareByDescending<MediaVariant> { it.height ?: 0 }.thenByDescending { it.bitrate ?: 0 },
+            compareByDescending<MediaVariant> { it.height ?: 0 }.thenByDescending { it.bitrate ?: 0L },
         )
 
         val systems = mutableSetOf<DrmSystem>()

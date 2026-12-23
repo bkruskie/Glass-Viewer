@@ -34,12 +34,12 @@ data class DashSegmentPlan(
 
     /** Video track closest to the requested quality (or the best one), plus the best audio track. */
     fun select(targetHeight: Int?, targetBitrate: Long?, audioOnly: Boolean): List<DashTrack> {
-        val audio = audioTracks.maxByOrNull { it.bandwidth ?: 0 }
-        if (audioOnly) return listOfNotNull(audio ?: videoTracks.minByOrNull { it.bandwidth ?: 0 })
+        val audio = audioTracks.maxByOrNull { it.bandwidth ?: 0L }
+        if (audioOnly) return listOfNotNull(audio ?: videoTracks.minByOrNull { it.bandwidth ?: 0L })
         val video = videoTracks.minWithOrNull(
             compareBy<DashTrack>(
                 { if (targetHeight == null) -(it.height ?: 0) else kotlin.math.abs((it.height ?: 0) - targetHeight) },
-                { if (targetBitrate == null) -(it.bandwidth ?: 0) else kotlin.math.abs((it.bandwidth ?: 0) - targetBitrate) },
+                { if (targetBitrate == null) -(it.bandwidth ?: 0L) else kotlin.math.abs((it.bandwidth ?: 0L) - targetBitrate) },
             ),
         )
         return listOfNotNull(video, audio)

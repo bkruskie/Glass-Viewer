@@ -53,7 +53,7 @@ data class DetectedMedia(
     val thumbnailUrl: String? = null,
 ) {
     val bestVariant: MediaVariant?
-        get() = variants.maxWithOrNull(compareBy<MediaVariant>({ it.height ?: 0 }, { it.bitrate ?: 0 }))
+        get() = variants.maxWithOrNull(compareBy<MediaVariant>({ it.height ?: 0 }, { it.bitrate ?: 0L }))
 }
 
 fun formatBitrate(bps: Long): String = when {

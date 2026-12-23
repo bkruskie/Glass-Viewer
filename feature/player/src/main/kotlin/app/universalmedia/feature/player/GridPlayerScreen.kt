@@ -158,7 +158,7 @@ private fun GridPlayback(items: List<MediaItemEntity>, allVideos: List<MediaItem
     var showShorts by remember { mutableStateOf(false) }
     var layoutMenu by remember { mutableStateOf(false) }
     val shorts = remember(allVideos) {
-        allVideos.filter { it.mimeType?.startsWith("audio") != true && (it.durationMs ?: 0) in 1..120_000 }
+        allVideos.filter { it.mimeType?.startsWith("audio") != true && (it.durationMs ?: 0L) in 1..120_000 }
     }
 
     DisposableEffect(players) {

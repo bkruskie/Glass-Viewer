@@ -155,11 +155,11 @@ class FileScanAndFormatTest {
 }
 
 class GroupingPreferenceTest {
-    private fun media(title: String, url: String, format: app.universalmedia.core.model.MediaFormat, variants: List<app.universalmedia.core.model.MediaVariant>) =
+    private fun media(title: String, url: String, format: app.universalmedia.core.model.MediaFormat, variants: List<app.universalmedia.core.model.MediaVariant>, durationMs: Long? = null) =
         app.universalmedia.core.model.DetectedMedia(
             id = url, mediaUrl = url, format = format,
             origin = app.universalmedia.core.model.DetectionOrigin.IN_APP_BROWSER,
-            detectedAtMillis = 0, pageUrl = "https://s/feed", title = title, variants = variants,
+            detectedAtMillis = 0, pageUrl = "https://s/feed", title = title, variants = variants, durationMs = durationMs,
         )
 
     private fun v(url: String, format: app.universalmedia.core.model.MediaFormat, height: Int?) =
@@ -168,8 +168,8 @@ class GroupingPreferenceTest {
     @Test
     fun foldsTrueDuplicatesOfTheSameShort() {
         val f = app.universalmedia.core.model.MediaFormat.DASH
-        val a = media("Clip A | Tik.Porn", "https://cdn.s/a1.mpd?token=1", f, listOf(v("https://cdn.s/a1.mpd?token=1", f, 1920)))
-        val aDup = media("Clip A | Tik.Porn", "https://cdn.s/a2.mpd?token=2", f, listOf(v("https://cdn.s/a2.mpd?token=2", f, 1920)))
+        val a = media("Clip A | Tik.Porn", "https://cdn.s/a1.mpd?token=1", f, listOf(v("https://cdn.s/a1.mpd?token=1", f, 1920)), 19_000)
+        val aDup = media("Clip A | Tik.Porn", "https://cdn.s/a2.mpd?token=2", f, listOf(v("https://cdn.s/a2.mpd?token=2", f, 1920)), 19_000)
         val b = media("Clip B | Tik.Porn", "https://cdn.s/b.mpd", f, listOf(v("https://cdn.s/b.mpd", f, 1920)))
         val out = MediaGrouping.organize(listOf(a, aDup, b))
         org.junit.Assert.assertEquals(2, out.size) // the two "Clip A" detections fold into one
@@ -190,5 +190,26 @@ class GroupingPreferenceTest {
         val item = media("Mixed", "https://cdn.s/x", dash, listOf(v("https://cdn.s/x.mpd", dash, 1080), v("https://cdn.s/x_720.mp4", mp4, 720)))
         val out = MediaGrouping.organize(listOf(item)).first()
         org.junit.Assert.assertEquals(mp4, out.variants.first().format) // MP4 is the default even at lower height
+    }
+
+    @Test
+    fun sortsWhenOnlySomeSizesAndBitratesAreKnown() {
+        val f = app.universalmedia.core.model.MediaFormat.MP4
+        val known = v("https://cdn.s/1.mp4", f, 720).copy(estimatedBytes = 5_000_000_000L, bitrate = 900_000L)
+        val unknown = v("https://cdn.s/2.mp4", f, 720)
+        val sizeOnly = v("https://cdn.s/3.mp4", f, 720).copy(estimatedBytes = 10L)
+        val out = MediaGrouping.organize(listOf(media("Clip", "https://cdn.s/x", f, listOf(unknown, known, sizeOnly)))).first()
+        org.junit.Assert.assertEquals(listOf(known, sizeOnly, unknown), out.variants)
+        org.junit.Assert.assertNotNull(out.bestVariant)
+    }
+
+    @Test
+    fun sameTitleButDifferentOrUnknownLengthStaysSeparate() {
+        val f = app.universalmedia.core.model.MediaFormat.MP4
+        val a = media("Page title", "https://cdn.s/a.mp4", f, listOf(v("https://cdn.s/a.mp4", f, 720)), 27_000)
+        val b = media("Page title", "https://cdn.s/b.mp4", f, listOf(v("https://cdn.s/b.mp4", f, 720)), 19_000)
+        val c = media("Page title", "https://cdn.s/c.mp4", f, listOf(v("https://cdn.s/c.mp4", f, null)))
+        val d = media("Page title", "https://cdn.s/d.mp4", f, listOf(v("https://cdn.s/d.mp4", f, null)))
+        org.junit.Assert.assertEquals(4, MediaGrouping.organize(listOf(a, b, c, d)).size)
     }
 }

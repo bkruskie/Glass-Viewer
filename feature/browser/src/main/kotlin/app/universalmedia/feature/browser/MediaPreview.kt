@@ -67,7 +67,7 @@ internal object MediaPreview {
             val r = MediaMetadataRetriever()
             try {
                 r.setDataSource(url, headers)
-                val durationMs = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: item.durationMs ?: 0
+                val durationMs = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: item.durationMs ?: 0L
                 // A frame a little way in: the very first is often black.
                 val atUs = (durationMs * 1000 / 10).coerceIn(0, 5_000_000)
                 if (Build.VERSION.SDK_INT >= 27) {

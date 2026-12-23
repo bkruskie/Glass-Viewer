@@ -167,9 +167,9 @@ class LibraryViewModel(
             LibrarySort.NEWEST -> filtered
             LibrarySort.OLDEST -> filtered.sortedBy { it.addedAt }
             LibrarySort.NAME -> filtered.sortedBy { it.title.lowercase() }
-            LibrarySort.LARGEST -> filtered.sortedByDescending { it.sizeBytes ?: 0 }
-            LibrarySort.LONGEST -> filtered.sortedByDescending { it.durationMs ?: 0 }
-            LibrarySort.RECENTLY_PLAYED -> filtered.sortedByDescending { it.lastPlayedAt ?: 0 }
+            LibrarySort.LARGEST -> filtered.sortedByDescending { it.sizeBytes ?: 0L }
+            LibrarySort.LONGEST -> filtered.sortedByDescending { it.durationMs ?: 0L }
+            LibrarySort.RECENTLY_PLAYED -> filtered.sortedByDescending { it.lastPlayedAt ?: 0L }
         }
         LibraryUiState(sorted, all.size, bytes, q, f, order, folders, shownFolder)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibraryUiState())

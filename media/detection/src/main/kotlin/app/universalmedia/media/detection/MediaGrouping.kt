@@ -63,7 +63,7 @@ object MediaGrouping {
             )
         }
 
-        // 4. Fold duplicate detections of the same video (same title, host and set of qualities —
+        // 4. Fold duplicate detections of the same video (same title, host, length and qualities —
         //    e.g. the same short re-detected with a fresh token) into one card. Different videos
         //    that merely share a generic title are left separate.
         val byDup = LinkedHashMap<String, MutableList<DetectedMedia>>()
@@ -117,14 +117,17 @@ object MediaGrouping {
 
     /**
      * Identifies a video strongly enough that two detections sharing this key are the same clip,
-     * not two different clips with a similar title: normalized title + host + the sorted heights.
+     * not two different clips with a similar title: normalized title + host + length + the sorted heights.
      * Null (don't fold) for audio or when the title is too generic to trust.
      */
     private fun duplicateKey(item: DetectedMedia): String? {
         if (isAudio(item)) return null
         val title = normalizeTitle(item.title) ?: return null
-        val heights = item.variants.mapNotNull { it.height }.sorted().joinToString(",")
-        return title + "|" + hostOf(item.mediaUrl) + "|" + heights
+        // Clips on one page often share its title, so the length and the qualities must both be
+        // known and equal; otherwise a different video would be hidden inside this card.
+        val seconds = item.durationMs?.takeIf { it > 0 }?.div(1000) ?: return null
+        val heights = item.variants.mapNotNull { it.height }.sorted().takeIf { it.isNotEmpty() } ?: return null
+        return title + "|" + hostOf(item.mediaUrl) + "|" + seconds + "|" + heights.joinToString(",")
     }
 
     fun isAudio(media: DetectedMedia): Boolean =
@@ -138,8 +141,8 @@ object MediaGrouping {
     private val byQuality = compareBy<MediaVariant> { it.audioOnly }
         .thenBy { if (it.format.kind == MediaKind.STREAM_MANIFEST) 1 else 0 }
         .thenByDescending { it.height ?: 0 }
-        .thenByDescending { it.bitrate ?: 0 }
-        .thenByDescending { it.estimatedBytes ?: 0 }
+        .thenByDescending { it.bitrate ?: 0L }
+        .thenByDescending { it.estimatedBytes ?: 0L }
 
     private fun groupKey(item: DetectedMedia, url: String): String? {
         val path = url.substringBefore('?').substringBefore('#')
