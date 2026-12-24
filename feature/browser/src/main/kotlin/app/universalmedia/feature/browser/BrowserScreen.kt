@@ -110,7 +110,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.universalmedia.core.database.BookmarkEntity
 import app.universalmedia.core.model.DetectedMedia
 import app.universalmedia.core.model.MediaVariant
-import app.universalmedia.media.detection.MediaGrouping
 import app.universalmedia.core.ui.components.FeatureCard
 import app.universalmedia.core.ui.components.GlowIcon
 import app.universalmedia.core.ui.components.SectionHeader
@@ -245,7 +244,7 @@ fun BrowserScreen(
                     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
                 )
             }
-            val organized = remember(tab.detected) { MediaGrouping.organize(tab.detected) }
+            val organized = remember(tab.detected, tab.earlier, tab.playing) { tab.arrangedMedia().items }
             DetectedMediaButton(
                 visible = organized.isNotEmpty() && !tab.isStartPage,
                 count = organized.size,

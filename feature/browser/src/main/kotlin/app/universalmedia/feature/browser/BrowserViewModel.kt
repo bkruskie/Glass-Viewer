@@ -47,6 +47,11 @@ data class BrowserTab(
     val canGoBack: Boolean = false,
     val canGoForward: Boolean = false,
     val detected: List<DetectedMedia> = emptyList(),
+    /** Finds from before the address last changed without a new page (feeds load the next video early). */
+    val earlier: List<DetectedMedia> = emptyList(),
+    /** The video on screen, as the page's script reports it. */
+    val playing: app.universalmedia.media.detection.NowPlaying? = null,
+    val playingInMainFrame: Boolean = false,
     /** URL the WebView should load next; consumed by the UI. */
     val pendingLoad: String? = null,
     /** Last page URL handed to site adapters, to avoid resolving the same page twice. */
@@ -57,6 +62,10 @@ data class BrowserTab(
     val isStartPage: Boolean get() = url.isBlank() && pendingLoad == null
     val displayTitle: String get() = title.ifBlank { UrlUtils.hostOf(url) ?: "New tab" }
 }
+
+/** What the media sheet lists for this tab, with the video on screen first. */
+internal fun BrowserTab.arrangedMedia(): app.universalmedia.media.detection.ArrangedMedia =
+    app.universalmedia.media.detection.PlayingNow.arrange(detected, earlier, playing, title)
 
 data class BrowserUiState(
     val tabs: List<BrowserTab>,
@@ -204,7 +213,7 @@ class BrowserViewModel(
     }
 
     fun goHome() = updateTab(session.value.activeTabId) {
-        it.copy(url = "", title = "", detected = emptyList(), pagePoster = null, isLoading = false, pendingLoad = null)
+        it.copy(url = "", title = "", detected = emptyList(), earlier = emptyList(), playing = null, playingInMainFrame = false, pagePoster = null, isLoading = false, pendingLoad = null)
     }
 
     fun consumePendingLoad(tabId: String) = updateTab(tabId) { it.copy(pendingLoad = null) }
@@ -231,7 +240,7 @@ class BrowserViewModel(
 
     /** Hides an organized entry and every quality it stands for. */
     fun dismissDetected(tabId: String, urls: Set<String>) = updateTab(tabId) { tab ->
-        tab.copy(detected = tab.detected.filterNot { it.mediaUrl in urls })
+        tab.copy(detected = tab.detected.filterNot { it.mediaUrl in urls }, earlier = tab.earlier.filterNot { it.mediaUrl in urls })
     }
 
     // ---- Events from WebView (see WebViewPool) -------------------------------
@@ -259,7 +268,12 @@ class BrowserViewModel(
             val samePage = url == it.url
             val kept = if (samePage) it.detected else it.detected.filter { d -> d.origin == DetectionOrigin.SHARE_INTENT }
             // A new page has its own cover picture; don't show the last video's.
-            it.copy(url = url, isLoading = true, progress = 5, detected = kept, pagePoster = if (samePage) it.pagePoster else null)
+            it.copy(
+                url = url, isLoading = true, progress = 5, detected = kept,
+                earlier = if (samePage) it.earlier else emptyList(),
+                playing = null, playingInMainFrame = false,
+                pagePoster = if (samePage) it.pagePoster else null,
+            )
         }
     }
 
@@ -277,7 +291,13 @@ class BrowserViewModel(
             // Only after the page has loaded: during a load this is just a redirect, and what was found stays.
             val newPage = !it.isLoading && it.url.isNotEmpty() && url.substringBefore('#') != it.url.substringBefore('#')
             if (newPage) {
-                it.copy(url = url, pagePoster = null, detected = it.detected.filter { d -> d.origin == DetectionOrigin.SHARE_INTENT })
+                // Set aside rather than dropped: a feed has usually loaded the video being swiped to
+                // already, and won't load it again.
+                val (shared, found) = it.detected.partition { d -> d.origin == DetectionOrigin.SHARE_INTENT }
+                it.copy(
+                    url = url, pagePoster = null, detected = shared,
+                    earlier = (found + it.earlier).distinctBy { d -> d.mediaUrl }.take(MAX_EARLIER_PER_TAB),
+                )
             } else {
                 it.copy(url = url)
             }
@@ -303,6 +323,14 @@ class BrowserViewModel(
         if (declared == null && !detectionEngine.isCandidate(url, mimeHint)) return
         val tab = session.value.tabs.firstOrNull { it.id == tabId } ?: return
         if (tab.detected.any { it.mediaUrl == url }) return
+        if (tab.earlier.any { it.mediaUrl == url }) {
+            // Known from before the address changed and in use again: list it, no need to look it up twice.
+            updateTab(tabId) { t ->
+                val known = t.earlier.firstOrNull { it.mediaUrl == url } ?: return@updateTab t
+                t.copy(detected = listOf(known) + t.detected, earlier = t.earlier - known)
+            }
+            return
+        }
         viewModelScope.launch {
             val result = resolveOffMain(
                 ResolveRequest(
@@ -355,6 +383,23 @@ class BrowserViewModel(
         _saveRequests.tryEmit(media)
     }
 
+    override fun onPlayingNow(tabId: String, playing: app.universalmedia.media.detection.NowPlaying, mainFrame: Boolean) {
+        val tab = session.value.tabs.firstOrNull { it.id == tabId } ?: return
+        // An embedded player counts only when the page itself has no video on screen (ads are often embedded).
+        if (!mainFrame && tab.playingInMainFrame) return
+        updateTab(tabId) { it.copy(playing = playing, playingInMainFrame = mainFrame) }
+        // It is a video even when its address doesn't look like one.
+        // (Not on YouTube, whose terms don't allow saving videos this way.)
+        playing.src?.takeIf { it.startsWith("http") && !isYouTube(it) && !isYouTube(tab.url) }?.let { src ->
+            onResourceRequest(tabId, src, if (detectionEngine.isCandidate(src)) null else "video/mp4")
+        }
+    }
+
+    private fun isYouTube(url: String): Boolean {
+        val host = UrlUtils.hostOf(url)?.lowercase() ?: return false
+        return listOf("youtube.com", "youtube-nocookie.com", "youtu.be", "googlevideo.com").any { host == it || host.endsWith(".$it") }
+    }
+
     override fun onPageMedia(tabId: String, urls: List<String>) {
         urls.forEach { onResourceRequest(tabId, it, null) }
     }
@@ -387,7 +432,7 @@ class BrowserViewModel(
     // ---- Internals ------------------------------------------------------------
 
     private fun load(tabId: String, url: String) = updateTab(tabId) {
-        it.copy(url = url, pendingLoad = url, detected = emptyList(), pagePoster = null, isLoading = true, progress = 5, resolvedPageUrl = null)
+        it.copy(url = url, pendingLoad = url, detected = emptyList(), earlier = emptyList(), playing = null, playingInMainFrame = false, pagePoster = null, isLoading = true, progress = 5, resolvedPageUrl = null)
     }
 
     /** Lets a dedicated site adapter describe the page itself (title, all qualities). */
@@ -466,6 +511,7 @@ class BrowserViewModel(
         private const val BLANK = "about:blank"
         private const val HISTORY_LIMIT = 300
         private const val MAX_DETECTED_PER_TAB = 50
+        private const val MAX_EARLIER_PER_TAB = 60
         private const val HISTORY_MERGE_WINDOW_MS = 30 * 60 * 1000L
 
         fun factory(

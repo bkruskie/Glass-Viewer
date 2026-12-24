@@ -38,6 +38,9 @@ interface BrowserEvents {
     /** Media element sources found by the in-page probe. */
     fun onPageMedia(tabId: String, urls: List<String>)
 
+    /** The video on screen right now. [mainFrame] is false for a player embedded from another site. */
+    fun onPlayingNow(tabId: String, playing: app.universalmedia.media.detection.NowPlaying, mainFrame: Boolean) {}
+
     /** The page's HTML, scanned for stream links embedded in player configuration. */
     fun onPageSource(tabId: String, html: String)
 
@@ -277,11 +280,27 @@ class WebViewPool(private val context: Context) {
         ) {
             return
         }
-        WebViewCompat.addWebMessageListener(webView, PROBE_OBJECT, setOf("*")) { _, message, _, _, _ ->
+        WebViewCompat.addWebMessageListener(webView, PROBE_OBJECT, setOf("*")) { _, message, _, isMainFrame, _ ->
             val data = message.data ?: return@addWebMessageListener
-            if (data.length > 4096) return@addWebMessageListener
+            if (data.length > 8192) return@addWebMessageListener
             runCatching {
                 val json = JSONObject(data)
+                json.optJSONObject("now")?.let { now ->
+                    fun text(key: String) = now.optString(key).takeIf { it.isNotBlank() && it != "null" }
+                    events.onPlayingNow(
+                        tabId,
+                        app.universalmedia.media.detection.NowPlaying(
+                            src = text("s"),
+                            durationMs = now.optDouble("d", 0.0).takeIf { it > 0 }?.let { (it * 1000).toLong() },
+                            hints = text("h").orEmpty(),
+                            poster = text("p"),
+                            title = text("t"),
+                            pageUrl = text("l"),
+                        ),
+                        isMainFrame,
+                    )
+                    return@runCatching
+                }
                 val url = json.optString("u")
                 val mime = json.optString("t").takeIf { it.isNotBlank() && it != "null" }
                 if (url.startsWith("http")) events.onResourceRequest(tabId, url, mime)
@@ -312,7 +331,7 @@ class WebViewPool(private val context: Context) {
               function abs(u) { try { return new URL(u, document.baseURI).href; } catch (e) { return null; } }
               function send(u, t) {
                 try {
-                  if (!u || typeof u !== 'string' || count > 200) return;
+                  if (!u || typeof u !== 'string' || count > 3000) return;
                   if (u.indexOf('blob:') === 0 || u.indexOf('data:') === 0) return;
                   u = abs(u); if (!u) return;
                   var k = u + '|' + (t || '');
@@ -361,6 +380,52 @@ class WebViewPool(private val context: Context) {
                   return origOpen.apply(this, arguments);
                 };
               } catch (e) {}
+              // Which video is on screen: the one filling most of the view, a playing one before a paused one.
+              var lastNow = '';
+              function onScreen() {
+                var best = null, bestScore = 0, vw = window.innerWidth, vh = window.innerHeight;
+                var vids = document.querySelectorAll('video');
+                for (var i = 0; i < vids.length; i++) {
+                  var v = vids[i], r = v.getBoundingClientRect();
+                  var w = Math.min(r.right, vw) - Math.max(r.left, 0), h = Math.min(r.bottom, vh) - Math.max(r.top, 0);
+                  if (w <= 0 || h <= 0 || w * h < vw * vh * 0.1 || !(v.currentSrc || v.src || v.readyState)) continue;
+                  var score = w * h * (v.paused ? 0.4 : 1);
+                  if (score > bestScore) { bestScore = score; best = v; }
+                }
+                return best;
+              }
+              // Names, ids and pictures belonging to this video only: stop where another video joins in.
+              function hintsFor(v) {
+                var out = [], n = v;
+                for (var depth = 0; n && n !== document.body && depth < 8; depth++, n = n.parentElement) {
+                  if (depth > 0 && n.querySelectorAll('video').length > 1) break;
+                  for (var i = 0; n.attributes && i < n.attributes.length; i++) {
+                    var a = n.attributes[i];
+                    if (a.name !== 'class' && a.value && a.value.length > 5 && a.value.length < 600) out.push(a.value);
+                  }
+                  var pics = depth > 0 ? n.querySelectorAll('img') : [];
+                  for (var j = 0; j < pics.length && j < 3; j++) out.push(pics[j].currentSrc || pics[j].src || '');
+                }
+                return out.join(' ').slice(0, 3000);
+              }
+              function reportNow() {
+                try {
+                  if (document.hidden) return;
+                  var v = onScreen(); if (!v) return;
+                  var s = v.currentSrc || v.src || '', d = isFinite(v.duration) ? v.duration : 0;
+                  var key = location.href + '|' + s + '|' + Math.round(d) + '|' + (v.poster || '');
+                  if (key === lastNow) return;
+                  lastNow = key;
+                  var t = null;
+                  try { t = navigator.mediaSession && navigator.mediaSession.metadata && navigator.mediaSession.metadata.title; } catch (e) {}
+                  P.postMessage(JSON.stringify({ now: {
+                    s: s.indexOf('data:') === 0 ? '' : s.slice(0, 1500), d: d, h: hintsFor(v),
+                    p: (v.poster || '').slice(0, 600), t: t ? String(t).slice(0, 200) : null, l: location.href.slice(0, 600)
+                  } }));
+                } catch (e) {}
+              }
+              ['playing', 'durationchange'].forEach(function(name) { document.addEventListener(name, reportNow, true); });
+              setInterval(reportNow, 1000);
               var timer = null;
               function schedule() { if (timer) return; timer = setTimeout(function() { timer = null; scan(); }, 600); }
               function observe() {

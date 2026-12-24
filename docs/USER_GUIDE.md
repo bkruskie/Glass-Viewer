@@ -17,7 +17,7 @@ The phone's **Back button** goes back through the page history, and closes a tab
 3. Tap it to see each source (the small round button can be dragged anywhere and stays there) with a **preview picture**, grouped by quality (resolution, bitrate, estimated size, length). Tiny files (a few hundred KB) are usually hover previews, not the full video; the picture helps tell them apart.
 4. Choose **Play** to watch now or **Save** to download.
 
-When a page has several videos (a shorts-style feed, for example), the media sheet shows a **Save all** button that downloads them in the order listed — the one you're watching first, then the rest. Downloads that include separately-delivered sound (common with HLS and DASH streams) are joined back together so the saved file has audio.
+When a page has several videos (a shorts-style feed, for example), the media sheet shows a **Save all** button that downloads them in the order listed — the one you're watching first, then the rest. The video on screen is shown at the top under **Playing now**, even on feeds that load several ahead; if the app can't tell which one it is, the list has no *Playing now*, so check the picture and length. Downloads that include separately-delivered sound (common with HLS and DASH streams) are joined back together so the saved file has audio.
 
 The app looks at the requests a page makes, the stream links in its code, and what the page declares about its own video (the tags sites use for link previews and search engines), so the media button often lights up before you press play. On ordinary video pages without a built-in integration, it can also read the progressive video files its player lists (MP4, WebM, MOV, MKV, FLV and more) and the page's own HTML for the video it declares (Open Graph, schema.org, `<video>` tags, common players), so detection reaches a wide range of sites. **Reddit** videos (v.redd.it) are picked up from a post link or a shared v.redd.it link.
 
@@ -51,9 +51,9 @@ When a video can't be saved — protected by DRM, or behind a sign-in or paywall
 - Toolbar: speed from **0.1× (super slow motion)** to 4×, frame-by-frame step, fit / fill / stretch, loop, and **snapshot** (saves the current frame to Pictures).
 - **Subtitles:** the subtitle button adds a .srt, .vtt, .ass or .ttml file; switch subtitles and audio tracks with the CC and settings buttons.
 - **Bookmark this moment** (ribbon icon): saves the current spot; saved moments appear as time chips along the bottom — tap one to jump there, long-press to remove.
-- **Make a GIF:** with an A–B section set, tap the GIF button to turn that part (up to 6 seconds) into a looping GIF in your library — handy for Shorts.
+- **Make a GIF:** with an A–B section set, tap the GIF button to turn that part (up to 6 seconds) into a looping GIF in your library (with no section set, it uses the next 4 seconds) — handy for Shorts.
 - **Save a clip:** set an A–B section (above), then tap the scissors to save just that part as a new video in your library — same quality, nothing re-compressed.
-- **A/B repeat** (A↔B icon): tap once to mark the start, again to mark the end — the player loops that section. Tap a third time to clear. Great with slow-motion for studying a move.
+- **A/B repeat** (the **A–B** button; the arrows icon loops the whole video): tap once to mark the start, again to mark the end — the player loops that section. Tap a third time to clear. Great with slow-motion for studying a move.
 - **Use this frame as the cover** (picture icon): makes the current frame the video's cover, in the Library and on TV tiles.
 - **Rotate screen** button: switch between landscape and portrait whatever shape the video is (goes fullscreen; leaving fullscreen goes back to normal). **Turn picture** button: turns the video 90° at a time, for clips recorded sideways; snapshots are saved the way they're shown.
 - Turn the phone sideways for fullscreen and upright again to leave it (uses the phone's motion sensor, so it works even with auto-rotate off); picture-in-picture when you leave the app.

@@ -394,6 +394,8 @@ private fun VideoSurface(
         )
         if (showControls && controlsVisible) {
             val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val toolbarContext = LocalContext.current
+            fun toast(text: String) = android.widget.Toast.makeText(toolbarContext, text, android.widget.Toast.LENGTH_SHORT).show()
             VideoToolbar(
                 playback, playerView, gestures,
                 mediaItemDao = mediaItemDao,
@@ -417,22 +419,36 @@ private fun VideoSurface(
                 },
                 onAbClick = {
                     when (abState) {
-                        0 -> abA = playback.player.currentPosition
+                        0 -> {
+                            abA = playback.player.currentPosition
+                            toast("Start marked. Tap A–? again at the end.")
+                        }
                         1 -> {
                             val pos = playback.player.currentPosition
-                            if (pos > (abA ?: 0)) abB = pos else abA = pos
+                            if (pos > (abA ?: 0L)) {
+                                abB = pos
+                                toast("Repeating this section. Scissors saves it as a clip, GIF makes a GIF.")
+                            } else {
+                                abA = pos
+                                toast("Start moved here. Tap A–? again at the end.")
+                            }
                         }
-                        else -> { abA = null; abB = null }
+                        else -> { abA = null; abB = null; toast("Section cleared") }
                     }
                 },
-                onSaveClip = if (abState == 2) ({
+                onSaveClip = {
                     val a = abA; val b = abB; val req = currentReq
-                    if (a != null && b != null && req != null) onSaveClip(req.uri, req.title, a, b)
-                }) else null,
-                onSaveGif = if (abState == 2) ({
-                    val a = abA; val b = abB; val req = currentReq
-                    if (a != null && b != null && req != null) onSaveGif(req.uri, req.title, a, b)
-                }) else null,
+                    if (a == null || b == null) toast("To save a clip, tap A–B at the start, then again at the end.")
+                    else if (req != null) onSaveClip(req.uri, req.title, a, b)
+                },
+                onSaveGif = {
+                    val req = currentReq
+                    // Without a marked section: a few seconds from here (or the last few, near the end).
+                    val length = playback.player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+                    val b = abB ?: (playback.player.currentPosition + 4_000).coerceAtMost(length)
+                    val a = if (abB != null) abA ?: 0L else (b - 4_000).coerceAtLeast(0L)
+                    if (req != null) onSaveGif(req.uri, req.title, a, b)
+                },
             )
             if (bookmarks.isNotEmpty()) {
                 BookmarksBar(

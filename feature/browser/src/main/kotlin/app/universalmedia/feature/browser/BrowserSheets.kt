@@ -95,7 +95,7 @@ internal fun BrowserSheets(
                 onNew = { viewModel.newTabAndSelect(); onDismiss() },
             )
             BrowserSheet.MEDIA -> MediaSheet(
-                media = state.activeTab.detected,
+                tab = state.activeTab,
                 onDismissItem = { urls -> viewModel.dismissDetected(state.activeTabId, urls) },
                 onSave = onSave,
                 onPlay = onPlay,
@@ -187,7 +187,7 @@ private fun TabsSheet(
 
 @Composable
 private fun MediaSheet(
-    media: List<DetectedMedia>,
+    tab: BrowserTab,
     onDismissItem: (Set<String>) -> Unit,
     onSave: (DetectedMedia, MediaVariant?) -> Unit,
     onPlay: (DetectedMedia, MediaVariant?) -> Unit,
@@ -196,7 +196,9 @@ private fun MediaSheet(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val organized = remember(media) { MediaGrouping.organize(media) }
+    val arranged = remember(tab.detected, tab.earlier, tab.playing, tab.title) { tab.arrangedMedia() }
+    val organized = arranged.items
+    val playingNow = arranged.playing
     val videos = organized.filterNot(MediaGrouping::isAudio)
     val audio = organized.filter(MediaGrouping::isAudio)
 
@@ -266,7 +268,8 @@ private fun MediaSheet(
                 )
             }
         }
-        section("Videos", videos)
+        section("Playing now", listOfNotNull(playingNow))
+        section(if (playingNow == null) "Videos" else "Also on this page", videos.filter { it !== playingNow })
         section("Audio", audio)
     }
 }

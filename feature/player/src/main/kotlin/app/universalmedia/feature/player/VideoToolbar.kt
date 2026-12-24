@@ -11,10 +11,9 @@ import android.provider.MediaStore
 import android.view.TextureView
 import android.widget.Toast
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AspectRatio
@@ -28,7 +27,6 @@ import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Rotate90DegreesCw
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Subtitles
@@ -46,11 +44,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
@@ -86,6 +85,7 @@ private fun speedLabel(speed: Float): String =
  * frame stepping, fit / fill / stretch, loop and snapshot.
  */
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun VideoToolbar(
     playback: PlaybackManager,
@@ -98,8 +98,8 @@ internal fun VideoToolbar(
     onRotateScreen: () -> Unit = {},
     onAddBookmark: () -> Unit = {},
     onAbClick: () -> Unit = {},
-    onSaveClip: (() -> Unit)? = null,
-    onSaveGif: (() -> Unit)? = null,
+    onSaveClip: () -> Unit = {},
+    onSaveGif: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -124,14 +124,14 @@ internal fun VideoToolbar(
         ).show()
     }
 
-    Row(
+    // Wraps onto a second line when the screen is narrow, so no button is ever off the edge.
+    androidx.compose.foundation.layout.FlowRow(
         modifier
             .padding(8.dp)
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(24.dp))
             .background(Color.Black.copy(alpha = 0.55f))
-            .horizontalScroll(androidx.compose.foundation.rememberScrollState())
             .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
     ) {
         Box {
             TextButton(onClick = { speedMenu = true }) {
@@ -198,37 +198,30 @@ internal fun VideoToolbar(
         IconButton(onClick = {
             loop = !loop
             playback.player.repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+            Toast.makeText(context, if (loop) "Loop the whole video: on" else "Loop: off", Toast.LENGTH_SHORT).show()
         }) {
             Icon(
-                if (loop) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                Icons.Rounded.Repeat,
                 contentDescription = if (loop) "Loop on" else "Loop off",
                 tint = if (loop) accent else white,
             )
         }
         // A/B repeat: tap to set A, tap to set B (loops between them), tap to clear.
-        IconButton(onClick = onAbClick) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Rounded.Repeat,
-                    contentDescription = when (abState) { 1 -> "Set point B"; 2 -> "Clear A-B repeat"; else -> "Set point A" },
-                    tint = if (abState > 0) accent else white,
-                )
-                Text(
-                    when (abState) { 1 -> "A"; 2 -> "AB"; else -> "" },
-                    color = if (abState > 0) accent else white,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            }
+        TextButton(onClick = onAbClick) {
+            Text(
+                if (abState == 1) "A–?" else "A–B",
+                color = if (abState > 0) accent else white,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.semantics {
+                    contentDescription = when (abState) { 1 -> "Set the end of the section"; 2 -> "Clear the section"; else -> "Set the start of a section" }
+                },
+            )
         }
-        if (onSaveClip != null) {
-            IconButton(onClick = onSaveClip) {
-                Icon(Icons.Rounded.ContentCut, contentDescription = "Save the A–B section as a new clip", tint = accent)
-            }
+        IconButton(onClick = onSaveClip) {
+            Icon(Icons.Rounded.ContentCut, contentDescription = "Save the A–B section as a new clip", tint = if (abState == 2) accent else white)
         }
-        if (onSaveGif != null) {
-            IconButton(onClick = onSaveGif) {
-                Icon(Icons.Rounded.Gif, contentDescription = "Make a GIF of the A–B section", tint = accent)
-            }
+        IconButton(onClick = onSaveGif) {
+            Icon(Icons.Rounded.Gif, contentDescription = "Make a GIF", tint = if (abState == 2) accent else white, modifier = Modifier.size(32.dp))
         }
         if (libraryItemId != null) {
             IconButton(onClick = onAddBookmark) {
