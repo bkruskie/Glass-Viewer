@@ -28,6 +28,9 @@ object PageSourceScanner {
         RegexOption.IGNORE_CASE,
     )
 
+    /** A hover preview, sprite or picture rather than the video itself. */
+    internal fun isPreview(url: String): Boolean = notTheVideo.containsMatchIn(url.substringAfter("://"))
+
     fun findManifestUrls(html: String): List<String> {
         val text = unescape(html)
         return manifestUrl.findAll(text)

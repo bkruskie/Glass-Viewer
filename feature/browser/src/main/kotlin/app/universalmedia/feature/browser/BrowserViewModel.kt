@@ -52,6 +52,8 @@ data class BrowserTab(
     /** The video on screen, as the page's script reports it. */
     val playing: app.universalmedia.media.detection.NowPlaying? = null,
     val playingInMainFrame: Boolean = false,
+    /** What the page's own data says about each of its videos. */
+    val records: List<app.universalmedia.media.detection.PageRecord> = emptyList(),
     /** URL the WebView should load next; consumed by the UI. */
     val pendingLoad: String? = null,
     /** Last page URL handed to site adapters, to avoid resolving the same page twice. */
@@ -65,7 +67,7 @@ data class BrowserTab(
 
 /** What the media sheet lists for this tab, with the video on screen first. */
 internal fun BrowserTab.arrangedMedia(): app.universalmedia.media.detection.ArrangedMedia =
-    app.universalmedia.media.detection.PlayingNow.arrange(detected, earlier, playing, title)
+    app.universalmedia.media.detection.PlayingNow.arrange(detected, earlier, playing, title, records)
 
 data class BrowserUiState(
     val tabs: List<BrowserTab>,
@@ -213,7 +215,7 @@ class BrowserViewModel(
     }
 
     fun goHome() = updateTab(session.value.activeTabId) {
-        it.copy(url = "", title = "", detected = emptyList(), earlier = emptyList(), playing = null, playingInMainFrame = false, pagePoster = null, isLoading = false, pendingLoad = null)
+        it.copy(url = "", title = "", detected = emptyList(), earlier = emptyList(), records = emptyList(), playing = null, playingInMainFrame = false, pagePoster = null, isLoading = false, pendingLoad = null)
     }
 
     fun consumePendingLoad(tabId: String) = updateTab(tabId) { it.copy(pendingLoad = null) }
@@ -240,7 +242,10 @@ class BrowserViewModel(
 
     /** Hides an organized entry and every quality it stands for. */
     fun dismissDetected(tabId: String, urls: Set<String>) = updateTab(tabId) { tab ->
-        tab.copy(detected = tab.detected.filterNot { it.mediaUrl in urls }, earlier = tab.earlier.filterNot { it.mediaUrl in urls })
+        // With its repeats, or the same video would pop straight back up from another link.
+        val gone = (tab.detected + tab.earlier).filter { it.mediaUrl in urls }
+        fun hidden(m: DetectedMedia) = m.mediaUrl in urls || gone.any { app.universalmedia.media.detection.MediaGrouping.sameVideo(it, m) }
+        tab.copy(detected = tab.detected.filterNot(::hidden), earlier = tab.earlier.filterNot(::hidden))
     }
 
     // ---- Events from WebView (see WebViewPool) -------------------------------
@@ -271,6 +276,7 @@ class BrowserViewModel(
             it.copy(
                 url = url, isLoading = true, progress = 5, detected = kept,
                 earlier = if (samePage) it.earlier else emptyList(),
+                records = if (samePage) it.records else emptyList(),
                 playing = null, playingInMainFrame = false,
                 pagePoster = if (samePage) it.pagePoster else null,
             )
@@ -388,11 +394,35 @@ class BrowserViewModel(
         // An embedded player counts only when the page itself has no video on screen (ads are often embedded).
         if (!mainFrame && tab.playingInMainFrame) return
         updateTab(tabId) { it.copy(playing = playing, playingInMainFrame = mainFrame) }
+        lookUpOnScreen(tabId)
         // It is a video even when its address doesn't look like one.
         // (Not on YouTube, whose terms don't allow saving videos this way.)
         playing.src?.takeIf { it.startsWith("http") && !isYouTube(it) && !isYouTube(tab.url) }?.let { src ->
             onResourceRequest(tabId, src, if (detectionEngine.isCandidate(src)) null else "video/mp4")
         }
+    }
+
+    override fun onPageData(tabId: String, text: String) {
+        val pageUrl = session.value.tabs.firstOrNull { it.id == tabId }?.url ?: return
+        if (!settings.value.detectionEnabled || isYouTube(pageUrl)) return
+        viewModelScope.launch(Dispatchers.Default) { addRecords(tabId, app.universalmedia.media.detection.PageRecords.find(text)) }
+    }
+
+    private fun addRecords(tabId: String, found: List<app.universalmedia.media.detection.PageRecord>) {
+        if (found.isEmpty()) return
+        updateTab(tabId) { it.copy(records = (found + it.records).distinctBy { r -> r.urls.map(app.universalmedia.media.detection.PageRecords::pathOf).toSet() }.take(MAX_RECORDS_PER_TAB)) }
+        lookUpOnScreen(tabId)
+    }
+
+    /** When the page's data names the video on screen but its links weren't seen yet, looks those up. */
+    private fun lookUpOnScreen(tabId: String) {
+        val tab = session.value.tabs.firstOrNull { it.id == tabId } ?: return
+        val record = tab.playing?.let { app.universalmedia.media.detection.PlayingNow.recordOnScreen(tab.records, it) } ?: return
+        val paths = record.urls.map(app.universalmedia.media.detection.PageRecords::pathOf).toSet()
+        val known = (tab.detected + tab.earlier).any { m ->
+            app.universalmedia.media.detection.MediaGrouping.urlsOf(m).any { app.universalmedia.media.detection.PageRecords.pathOf(it) in paths }
+        }
+        if (!known) record.urls.take(4).forEach { onResourceRequest(tabId, it, null) }
     }
 
     private fun isYouTube(url: String): Boolean {
@@ -408,6 +438,7 @@ class BrowserViewModel(
         if (!settings.value.detectionEnabled) return
         val pageUrl = session.value.tabs.firstOrNull { it.id == tabId }?.url?.ifBlank { null }
         viewModelScope.launch(Dispatchers.Default) {
+            if (pageUrl == null || !isYouTube(pageUrl)) addRecords(tabId, app.universalmedia.media.detection.PageRecords.find(html))
             // What the page declares as its own video (Open Graph, JSON-LD, <video>, player setup).
             val declared = PageMetadata.read(html, pageUrl)
             // Only if the tab is still on the page this HTML came from.
@@ -432,7 +463,7 @@ class BrowserViewModel(
     // ---- Internals ------------------------------------------------------------
 
     private fun load(tabId: String, url: String) = updateTab(tabId) {
-        it.copy(url = url, pendingLoad = url, detected = emptyList(), earlier = emptyList(), playing = null, playingInMainFrame = false, pagePoster = null, isLoading = true, progress = 5, resolvedPageUrl = null)
+        it.copy(url = url, pendingLoad = url, detected = emptyList(), earlier = emptyList(), records = emptyList(), playing = null, playingInMainFrame = false, pagePoster = null, isLoading = true, progress = 5, resolvedPageUrl = null)
     }
 
     /** Lets a dedicated site adapter describe the page itself (title, all qualities). */
@@ -512,6 +543,7 @@ class BrowserViewModel(
         private const val HISTORY_LIMIT = 300
         private const val MAX_DETECTED_PER_TAB = 50
         private const val MAX_EARLIER_PER_TAB = 60
+        private const val MAX_RECORDS_PER_TAB = 300
         private const val HISTORY_MERGE_WINDOW_MS = 30 * 60 * 1000L
 
         fun factory(

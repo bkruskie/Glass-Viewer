@@ -41,6 +41,9 @@ interface BrowserEvents {
     /** The video on screen right now. [mainFrame] is false for a player embedded from another site. */
     fun onPlayingNow(tabId: String, playing: app.universalmedia.media.detection.NowPlaying, mainFrame: Boolean) {}
 
+    /** JSON or HTML the page fetched that mentions media (feeds load their next videos this way). */
+    fun onPageData(tabId: String, text: String) {}
+
     /** The page's HTML, scanned for stream links embedded in player configuration. */
     fun onPageSource(tabId: String, html: String)
 
@@ -282,9 +285,13 @@ class WebViewPool(private val context: Context) {
         }
         WebViewCompat.addWebMessageListener(webView, PROBE_OBJECT, setOf("*")) { _, message, _, isMainFrame, _ ->
             val data = message.data ?: return@addWebMessageListener
-            if (data.length > 8192) return@addWebMessageListener
+            if (data.length > 2_000_000) return@addWebMessageListener
             runCatching {
                 val json = JSONObject(data)
+                json.optString("j").takeIf { it.isNotEmpty() }?.let { text ->
+                    events.onPageData(tabId, text)
+                    return@runCatching
+                }
                 json.optJSONObject("now")?.let { now ->
                     fun text(key: String) = now.optString(key).takeIf { it.isNotBlank() && it != "null" }
                     events.onPlayingNow(
@@ -296,6 +303,7 @@ class WebViewPool(private val context: Context) {
                             poster = text("p"),
                             title = text("t"),
                             pageUrl = text("l"),
+                            frame = text("f")?.takeIf { it.startsWith("data:image/jpeg;base64,") },
                         ),
                         isMainFrame,
                     )
@@ -340,6 +348,15 @@ class WebViewPool(private val context: Context) {
                   P.postMessage(JSON.stringify({ u: u, t: t || null }));
                 } catch (e) {}
               }
+              // Lists of videos the page fetches as you scroll: they name each video next to its link.
+              function sendData(text) {
+                try {
+                  if (typeof text !== 'string' || text.length < 40 || text.length > 1500000) return;
+                  if (!/\.(m3u8|mpd|mp4|m4v|webm|mov)\b/i.test(text) || text.slice(0, 7) === '#EXTM3U') return;
+                  P.postMessage(JSON.stringify({ j: text }));
+                } catch (e) {}
+              }
+              function isData(t) { return !!t && /json|html|text\/plain/i.test(t); }
               function isManifest(t) { return !!t && /mpegurl|dash\+xml/i.test(t); }
               function scan() {
                 try {
@@ -360,7 +377,7 @@ class WebViewPool(private val context: Context) {
                     var p = origFetch.apply(this, arguments);
                     try {
                       p.then(function(r) {
-                        try { var t = r.headers.get('content-type'); if (isManifest(t)) send(r.url, t.split(';')[0]); } catch (e) {}
+                        try { var t = r.headers.get('content-type'); if (isManifest(t)) send(r.url, t.split(';')[0]); else if (isData(t)) r.clone().text().then(sendData, function() {}); } catch (e) {}
                       }, function() {});
                     } catch (e) {}
                     return p;
@@ -374,6 +391,10 @@ class WebViewPool(private val context: Context) {
                       try {
                         var t = xhr.getResponseHeader('content-type');
                         if (isManifest(t)) send(xhr.responseURL || String(url), t.split(';')[0]);
+                        else if (isData(t)) {
+                          if (xhr.responseType === '' || xhr.responseType === 'text') sendData(xhr.responseText);
+                          else if (xhr.responseType === 'json' && xhr.response) sendData(JSON.stringify(xhr.response));
+                        }
                       } catch (e) {}
                     });
                   } catch (e) {}
@@ -408,17 +429,43 @@ class WebViewPool(private val context: Context) {
                 }
                 return out.join(' ').slice(0, 3000);
               }
+              // The video's name, if one is written inside its own part of the page.
+              function nameFor(v) {
+                for (var n = v.parentElement, depth = 0; n && n !== document.body && depth < 8; depth++, n = n.parentElement) {
+                  if (n.querySelectorAll('video').length > 1) return null;
+                  var c = n.querySelectorAll('h1, h2, h3, [class*="title" i], [class*="caption" i], [class*="desc" i]');
+                  for (var i = 0; i < c.length && i < 6; i++) {
+                    var s = (c[i].innerText || '').replace(/\s+/g, ' ').trim();
+                    if (s.length > 3 && s.length < 200) return s;
+                  }
+                }
+                return null;
+              }
+              // A small picture of what is on screen. Browsers refuse this for videos from another server.
+              function frameOf(v) {
+                try {
+                  if (v.readyState < 2 || !v.videoWidth) return null;
+                  var c = document.createElement('canvas');
+                  c.width = 240; c.height = Math.max(1, Math.round(240 * v.videoHeight / v.videoWidth));
+                  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+                  var d = c.toDataURL('image/jpeg', 0.7);
+                  return d.length < 200000 ? d : null;
+                } catch (e) { return null; }
+              }
               function reportNow() {
                 try {
                   if (document.hidden) return;
                   var v = onScreen(); if (!v) return;
                   var s = v.currentSrc || v.src || '', d = isFinite(v.duration) ? v.duration : 0;
-                  var key = location.href + '|' + s + '|' + Math.round(d) + '|' + (v.poster || '');
+                  var ready = v.readyState >= 2 && v.currentTime > 0.3;
+                  var key = location.href + '|' + s + '|' + d.toFixed(2) + '|' + (v.poster || '') + '|' + ready;
                   if (key === lastNow) return;
                   lastNow = key;
                   var t = null;
                   try { t = navigator.mediaSession && navigator.mediaSession.metadata && navigator.mediaSession.metadata.title; } catch (e) {}
+                  if (!t) t = nameFor(v);
                   P.postMessage(JSON.stringify({ now: {
+                    f: ready ? frameOf(v) : null,
                     s: s.indexOf('data:') === 0 ? '' : s.slice(0, 1500), d: d, h: hintsFor(v),
                     p: (v.poster || '').slice(0, 600), t: t ? String(t).slice(0, 200) : null, l: location.href.slice(0, 600)
                   } }));

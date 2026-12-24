@@ -63,6 +63,16 @@ object MediaGrouping {
             )
         }
 
+        // 3b. Fold the same video found again under another server name or a fresh link.
+        val distinct = mutableListOf<Pair<Identity, DetectedMedia>>()
+        for (item in merged) {
+            val id = identityOf(item)
+            val at = distinct.indexOfFirst { sameVideo(it.first, id) }
+            if (at < 0) distinct += id to item else distinct[at] = mergeRepeat(distinct[at].second, item).let { identityOf(it) to it }
+        }
+        merged.clear()
+        distinct.mapTo(merged) { it.second }
+
         // 4. Fold duplicate detections of the same video (same title, host, length and qualities —
         //    e.g. the same short re-detected with a fresh token) into one card. Different videos
         //    that merely share a generic title are left separate.
@@ -86,6 +96,37 @@ object MediaGrouping {
                     .thenByDescending { it.variants.firstOrNull()?.height ?: 0 }
                     .thenByDescending { it.variants.size },
             )
+    }
+
+    private class Identity(val paths: Set<String>, val ids: Set<String>, val durationMs: Long?, val audio: Boolean)
+
+    private fun identityOf(item: DetectedMedia): Identity {
+        val paths = urlsOf(item).map(PageRecords::pathOf).filter { it.isNotEmpty() }.toSet()
+        return Identity(paths, PlayingNow.idsIn(PageRecords.pathOf(item.mediaUrl)), item.durationMs?.takeIf { it > 0 }, isAudio(item))
+    }
+
+    private fun sameVideo(a: Identity, b: Identity): Boolean {
+        if (a.audio || b.audio) return false
+        val lengthsKnown = a.durationMs != null && b.durationMs != null
+        val sameLength = lengthsKnown && kotlin.math.abs(a.durationMs!! - b.durationMs!!) <= 1_000
+        if (lengthsKnown && !sameLength) return false
+        val sharedPath = a.paths.any { it in b.paths }
+        // A path alone can be generic ("/play.mp4?id=…"), and an id alone can be a user's folder.
+        return if (sharedPath) sameLength || a.ids.isNotEmpty() else sameLength && a.ids.isNotEmpty() && a.ids == b.ids
+    }
+
+    /** True when both entries are the same video, whatever server or expiring link they came from. */
+    fun sameVideo(a: DetectedMedia, b: DetectedMedia): Boolean = sameVideo(identityOf(a), identityOf(b))
+
+    /** [again] adds only qualities [first] doesn't have; its links to the same ones are repeats. */
+    private fun mergeRepeat(first: DetectedMedia, again: DetectedMedia): DetectedMedia {
+        val have = first.variants.map { Triple(it.format, it.height, it.audioOnly) }.toSet()
+        val extra = again.variants.filter { it.height != null && Triple(it.format, it.height, it.audioOnly) !in have }
+        return first.copy(
+            variants = first.variants + extra,
+            durationMs = first.durationMs ?: again.durationMs,
+            thumbnailUrl = first.thumbnailUrl ?: again.thumbnailUrl,
+        )
     }
 
     /** Combines same-title entries: all qualities together, an MP4/file chosen as the default. */
@@ -127,7 +168,9 @@ object MediaGrouping {
         // known and equal; otherwise a different video would be hidden inside this card.
         val seconds = item.durationMs?.takeIf { it > 0 }?.div(1000) ?: return null
         val heights = item.variants.mapNotNull { it.height }.sorted().takeIf { it.isNotEmpty() } ?: return null
-        return title + "|" + hostOf(item.mediaUrl) + "|" + seconds + "|" + heights.joinToString(",")
+        // Different ids in the links mean different videos, however alike the rest is (feeds share one title).
+        val ids = PlayingNow.idsIn(PageRecords.pathOf(item.mediaUrl)).sorted().joinToString(",")
+        return title + "|" + ids + "|" + hostOf(item.mediaUrl) + "|" + seconds + "|" + heights.joinToString(",")
     }
 
     fun isAudio(media: DetectedMedia): Boolean =

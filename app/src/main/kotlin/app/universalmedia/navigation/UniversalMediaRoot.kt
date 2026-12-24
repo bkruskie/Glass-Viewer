@@ -332,7 +332,7 @@ fun UniversalMediaRoot(
                                 var queued = 0
                                 var dupes = 0
                                 for (m in list) {
-                                    when (container.downloads.enqueue(m, null, false)) {
+                                    when (container.downloads.enqueue(m, m.variants.firstOrNull(), false)) {
                                         is MediaDownloadManager.EnqueueResult.Queued -> queued++
                                         MediaDownloadManager.EnqueueResult.Duplicate -> dupes++
                                         is MediaDownloadManager.EnqueueResult.NotSupported -> {}

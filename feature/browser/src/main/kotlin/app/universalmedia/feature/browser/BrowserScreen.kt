@@ -244,7 +244,7 @@ fun BrowserScreen(
                     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
                 )
             }
-            val organized = remember(tab.detected, tab.earlier, tab.playing) { tab.arrangedMedia().items }
+            val organized = remember(tab.detected, tab.earlier, tab.playing, tab.records) { tab.arrangedMedia().items }
             DetectedMediaButton(
                 visible = organized.isNotEmpty() && !tab.isStartPage,
                 count = organized.size,

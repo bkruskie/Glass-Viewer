@@ -196,9 +196,26 @@ private fun MediaSheet(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val arranged = remember(tab.detected, tab.earlier, tab.playing, tab.title) { tab.arrangedMedia() }
-    val organized = arranged.items
-    val playingNow = arranged.playing
+    val arranged = remember(tab.detected, tab.earlier, tab.playing, tab.title, tab.records) { tab.arrangedMedia() }
+    // The chosen format and resolution stay on for every page until changed.
+    val prefs = remember { context.getSharedPreferences("browser_ui", android.content.Context.MODE_PRIVATE) }
+    var filter by remember {
+        androidx.compose.runtime.mutableStateOf(
+            app.universalmedia.media.detection.MediaFilter(
+                format = prefs.getString("media_format", null)?.let { n -> app.universalmedia.core.model.MediaFormat.entries.firstOrNull { it.name == n } },
+                height = prefs.getInt("media_height", 0).takeIf { it > 0 },
+            ),
+        )
+    }
+    fun choose(new: app.universalmedia.media.detection.MediaFilter) {
+        filter = new
+        prefs.edit().putString("media_format", new.format?.name).putInt("media_height", new.height ?: 0).apply()
+    }
+    // The video on screen is never hidden: without a match it keeps all its qualities.
+    val playingNow = remember(arranged, filter) { arranged.playing?.let { filter.apply(it) ?: it } }
+    val organized = remember(arranged, filter, playingNow) {
+        listOfNotNull(playingNow) + arranged.items.filter { it !== arranged.playing }.mapNotNull(filter::apply)
+    }
     val videos = organized.filterNot(MediaGrouping::isAudio)
     val audio = organized.filter(MediaGrouping::isAudio)
 
@@ -219,6 +236,7 @@ private fun MediaSheet(
     SheetTitle("Media on this page")
     Text(
         when {
+            organized.isEmpty() -> "Nothing here in the format or resolution you chose."
             blocked == 0 -> "$counts · choose a quality, then Save or Play"
             blocked == organized.size -> "$counts · $blockedReason. Tap one to see why."
             else -> "$counts · ${organized.size - blocked} you can save; the rest $blockedReason."
@@ -227,6 +245,22 @@ private fun MediaSheet(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
     )
+    MediaFilterRow(arranged.items, filter, ::choose)
+    val onScreen = tab.playing
+    if (playingNow == null && onScreen != null && arranged.items.count { !MediaGrouping.isAudio(it) } > 1) {
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "On screen now" + (onScreen.durationMs?.let { " (${formatDuration(it)})" } ?: "") + ": couldn't tell which one it is. The closest lengths are first.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = {
+                clipboard.setText(AnnotatedString(detectionDetails(tab)))
+                Toast.makeText(context, "Details copied", Toast.LENGTH_SHORT).show()
+            }) { Text("Copy details") }
+        }
+    }
     // One-tap download of every saveable video, in the order shown (the one you're watching
     // first, then the rest) — handy for shorts-style feeds.
     val saveableVideos = videos.filter { DownloadSupport.reasonNotSupported(it, it.bestVariant) == null }
@@ -272,6 +306,54 @@ private fun MediaSheet(
         section(if (playingNow == null) "Videos" else "Also on this page", videos.filter { it !== playingNow })
         section("Audio", audio)
     }
+}
+
+/** Format and resolution chips, offering what this page has plus whatever is already chosen. */
+@Composable
+private fun MediaFilterRow(
+    media: List<DetectedMedia>,
+    filter: app.universalmedia.media.detection.MediaFilter,
+    onChange: (app.universalmedia.media.detection.MediaFilter) -> Unit,
+) {
+    val formats = (app.universalmedia.media.detection.MediaFilter.formatsIn(media) + listOfNotNull(filter.format)).distinct()
+    val heights = (app.universalmedia.media.detection.MediaFilter.heightsIn(media) + listOfNotNull(filter.height)).distinct().sortedDescending()
+    if (formats.size < 2 && heights.size < 2 && !filter.isActive) return
+    androidx.compose.foundation.lazy.LazyRow(
+        contentPadding = PaddingValues(horizontal = 20.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(bottom = 4.dp),
+    ) {
+        if (filter.isActive) {
+            item(key = "all") {
+                FilterChip(selected = false, onClick = { onChange(app.universalmedia.media.detection.MediaFilter()) }, label = { Text("Show all") })
+            }
+        }
+        items(formats, key = { it.name }) { f ->
+            FilterChip(
+                selected = filter.format == f,
+                onClick = { onChange(filter.copy(format = if (filter.format == f) null else f)) },
+                label = { Text(f.displayName.substringBefore(' ')) },
+            )
+        }
+        items(heights, key = { it }) { h ->
+            FilterChip(
+                selected = filter.height == h,
+                onClick = { onChange(filter.copy(height = if (filter.height == h) null else h)) },
+                label = { Text("${h}p") },
+            )
+        }
+    }
+}
+
+/** What the app knew when it couldn't match the video on screen, for a bug report. No cookies or link tokens. */
+private fun detectionDetails(tab: BrowserTab): String = buildString {
+    val p = tab.playing
+    appendLine("Page: ${tab.url.substringBefore('?')}")
+    appendLine("On screen: ${p?.src?.substringBefore('?')?.take(120)} · ${p?.durationMs} ms · main page: ${tab.playingInMainFrame}")
+    appendLine("Its page address: ${p?.pageUrl?.substringBefore('?')}")
+    appendLine("Around it: ${p?.hints?.split(' ')?.joinToString(" ") { it.substringBefore('?') }?.take(600)}")
+    appendLine("Entries in page data: ${tab.records.size} · found: ${tab.detected.size} · earlier: ${tab.earlier.size}")
+    (tab.detected + tab.earlier).take(8).forEach { appendLine("- ${it.durationMs} ms ${it.mediaUrl.substringBefore('?').take(160)}") }
 }
 
 /** A picture of the video (a frame, or the page's poster) with the quality on top; just the quality until it loads. */
