@@ -98,7 +98,7 @@ fun StorageCleanerSheet(
             } else {
                 val selectedBytes = list.filter { it.id in selected }.sumOf { it.sizeBytes ?: 0L }
                 Text(
-                    if (selected.isEmpty()) "Biggest files first. Tick any to remove." else "${selected.size} selected · ${formatBytes(selectedBytes)}",
+                    if (selected.isEmpty()) "Biggest files first. Tick any to delete for good." else "${selected.size} selected · ${formatBytes(selectedBytes)}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(vertical = 8.dp),

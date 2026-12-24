@@ -134,6 +134,9 @@ fun LibraryScreen(
     var folderMenu by remember { mutableStateOf<String?>(null) }
     var renamingFolder by remember { mutableStateOf<String?>(null) }
     var newFolder by remember { mutableStateOf(false) }
+    var showDeleted by remember { mutableStateOf(false) }
+    val deletedItems by viewModel.recentlyDeleted.collectAsStateWithLifecycle()
+    val canOpenDeleted = deletedItems.isNotEmpty() && !decoy
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     // Copy / move to a folder on the phone: remember what and how until the folder is picked.
     var exporting by remember { mutableStateOf<Pair<MediaItemEntity, Boolean>?>(null) }
@@ -148,8 +151,10 @@ fun LibraryScreen(
 
     LaunchedEffect(message) {
         message?.let {
-            snackbar.showSnackbar(it)
+            val undo = viewModel.takeUndoable()
+            val answer = snackbar.showSnackbar(it, actionLabel = if (undo != null) "Undo" else null, duration = androidx.compose.material3.SnackbarDuration.Short)
             viewModel.consumeMessage()
+            if (undo != null && answer == androidx.compose.material3.SnackbarResult.ActionPerformed) viewModel.restore(listOf(undo))
         }
     }
 
@@ -194,6 +199,11 @@ fun LibraryScreen(
                     title = "Your library is empty",
                     message = "Downloads land here automatically. You can also add videos and music already on your phone. " +
                         "Nothing is uploaded anywhere.",
+                    action = if (canOpenDeleted) {
+                        { androidx.compose.material3.TextButton(onClick = { showDeleted = true }) { Text("Recently deleted (${deletedItems.size})") } }
+                    } else {
+                        null
+                    },
                 )
                 return@Column
             }
@@ -229,6 +239,9 @@ fun LibraryScreen(
                     LibraryFilter.entries.forEach { f ->
                         FilterChip(selected = state.filter == f, onClick = { viewModel.setFilter(f) }, label = { Text(f.label) })
                     }
+                }
+                if (canOpenDeleted) {
+                    FilterChip(selected = false, onClick = { showDeleted = true }, label = { Text("Recently deleted (${deletedItems.size})") })
                 }
             }
 
@@ -305,7 +318,9 @@ fun LibraryScreen(
                             onPlay = { if (item.mimeType?.startsWith("image") == true) viewing = item else onPlay(item) },
                             onOpen = { openExternally(context, item) },
                             onFavorite = { viewModel.toggleFavorite(item) },
-                            onRemove = { viewModel.remove(item) },
+                            // A private file can only be reached through the library, so removing just the
+                            // entry would leave it lost inside the app: offer Delete only.
+                            onRemove = if (viewModel.canRestoreAfterDelete(item)) null else ({ viewModel.remove(item) }),
                             onRename = { renaming = item },
                             onShare = { shareFile(context, item) },
                             onDelete = { deleting = item },
@@ -326,7 +341,7 @@ fun LibraryScreen(
     }
 
     renaming?.let { item -> RenameDialog(item, onRename = { viewModel.rename(item, it) }, onDismiss = { renaming = null }) }
-    deleting?.let { item -> DeleteDialog(item, onDelete = { viewModel.deleteFile(item) }, onDismiss = { deleting = null }) }
+    deleting?.let { item -> DeleteDialog(item, viewModel.canRestoreAfterDelete(item), onDelete = { viewModel.delete(item) }, onDismiss = { deleting = null }) }
     foldering?.let { item ->
         FolderSheet(
             item = item,
@@ -355,6 +370,9 @@ fun LibraryScreen(
             onPick = { h -> onMakeLowerQuality(item, h); lowerQualityFor = null },
             onDismiss = { lowerQualityFor = null },
         )
+    }
+    if (showDeleted && !decoy) {
+        RecentlyDeletedSheet(deletedItems, onRestore = viewModel::restore, onErase = viewModel::erase, onDismiss = { showDeleted = false })
     }
     viewing?.let { item -> PictureViewer(item, onDismiss = { viewing = null }) }
     if (cleaning) {
@@ -413,11 +431,19 @@ private fun RenameDialog(item: MediaItemEntity, onRename: (String) -> Unit, onDi
 }
 
 @Composable
-private fun DeleteDialog(item: MediaItemEntity, onDelete: () -> Unit, onDismiss: () -> Unit) {
+private fun DeleteDialog(item: MediaItemEntity, restorable: Boolean, onDelete: () -> Unit, onDismiss: () -> Unit) {
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Delete from phone?") },
-        text = { Text("“${item.title}” will be deleted from this phone. This can't be undone.") },
+        title = { Text(if (restorable) "Delete?" else "Delete from phone?") },
+        text = {
+            Text(
+                if (restorable) {
+                    "“${item.title}” moves to Recently deleted. You can restore it for ${app.universalmedia.core.model.RecentlyDeleted.KEEP_DAYS} days."
+                } else {
+                    "“${item.title}” will be deleted from this phone. This can't be undone."
+                },
+            )
+        },
         confirmButton = {
             androidx.compose.material3.TextButton(onClick = { onDelete(); onDismiss() }) {
                 Text("Delete", color = MaterialTheme.colorScheme.error)
@@ -445,7 +471,7 @@ private fun MediaRow(
     onPlay: () -> Unit,
     onOpen: () -> Unit,
     onFavorite: () -> Unit,
-    onRemove: () -> Unit,
+    onRemove: (() -> Unit)?,
     onRename: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
@@ -511,9 +537,11 @@ private fun MediaRow(
                     DropdownMenuItem(text = { Text("Make a lower-quality copy…") }, onClick = { menu = false; onLowerQuality() })
                 }
                 DropdownMenuItem(text = { Text("Open with…") }, onClick = { menu = false; onOpen() })
-                DropdownMenuItem(text = { Text("Remove from library") }, onClick = { menu = false; onRemove() })
+                if (onRemove != null) {
+                    DropdownMenuItem(text = { Text("Remove from library") }, onClick = { menu = false; onRemove() })
+                }
                 DropdownMenuItem(
-                    text = { Text("Delete from phone", color = MaterialTheme.colorScheme.error) },
+                    text = { Text("Delete", color = MaterialTheme.colorScheme.error) },
                     onClick = { menu = false; onDelete() },
                 )
             }

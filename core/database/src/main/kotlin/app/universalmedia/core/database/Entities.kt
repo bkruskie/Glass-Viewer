@@ -89,6 +89,9 @@ data class MediaItemEntity(
     val note: String? = null,
     /** A cover picture the user chose (a frame), overriding the auto thumbnail. */
     val coverPath: String? = null,
+    // ---- v7 ----
+    /** When the user deleted it; it can be restored for 30 days. Null = in the library. */
+    val deletedAt: Long? = null,
 )
 
 /** A saved moment inside a video, to jump back to. */

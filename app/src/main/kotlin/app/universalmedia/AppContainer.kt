@@ -198,6 +198,10 @@ class UniversalMediaApp : Application(), DownloadEnvironmentProvider, PlaybackHo
         CrashReporter.install(this)
         container = AppContainer(this)
         container.appScope.launch { runCatching { container.downloads.restoreQueue() } }
+        // Erase what has been in "Recently deleted" for 30 days.
+        container.appScope.launch {
+            runCatching { app.universalmedia.media.download.TrashBin.eraseExpired(container.appContext, container.database.mediaItemDao()) }
+        }
         // Library sharing stays on across restarts if the user turned it on.
         container.appScope.launch { runCatching { container.libraryShare.restore() } }
         // While sharing with TVs, make sure saved MP4s have their index first (they start instead of stalling).

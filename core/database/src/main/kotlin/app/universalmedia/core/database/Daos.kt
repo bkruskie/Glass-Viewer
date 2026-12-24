@@ -93,19 +93,20 @@ interface DownloadDao {
 
 @Dao
 interface MediaItemDao {
-    @Query("SELECT * FROM media_items ORDER BY addedAt DESC")
+    // Every list leaves out deleted items; only the "Recently deleted" queries below see them.
+    @Query("SELECT * FROM media_items WHERE deletedAt IS NULL ORDER BY addedAt DESC")
     fun observeAll(): Flow<List<MediaItemEntity>>
 
     @Query(
-        "SELECT * FROM media_items WHERE title LIKE '%' || :query || '%' " +
-            "OR tags LIKE '%' || :query || '%' OR note LIKE '%' || :query || '%' ORDER BY addedAt DESC",
+        "SELECT * FROM media_items WHERE deletedAt IS NULL AND (title LIKE '%' || :query || '%' " +
+            "OR tags LIKE '%' || :query || '%' OR note LIKE '%' || :query || '%') ORDER BY addedAt DESC",
     )
     fun search(query: String): Flow<List<MediaItemEntity>>
 
-    @Query("SELECT * FROM media_items WHERE lastPlayedAt IS NOT NULL ORDER BY lastPlayedAt DESC LIMIT :limit")
+    @Query("SELECT * FROM media_items WHERE lastPlayedAt IS NOT NULL AND deletedAt IS NULL ORDER BY lastPlayedAt DESC LIMIT :limit")
     fun observeRecentlyPlayed(limit: Int): Flow<List<MediaItemEntity>>
 
-    @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM media_items")
+    @Query("SELECT COALESCE(SUM(sizeBytes), 0) FROM media_items WHERE deletedAt IS NULL")
     fun observeTotalBytes(): Flow<Long>
 
     /** Ignores files that are already in the library (unique uri). */
@@ -115,14 +116,14 @@ interface MediaItemDao {
     @Query("UPDATE media_items SET thumbnailPath = :path WHERE id = :id")
     suspend fun setThumbnail(id: Long, path: String?)
 
-    @Query("SELECT * FROM media_items WHERE thumbnailPath IS NULL LIMIT :limit")
+    @Query("SELECT * FROM media_items WHERE thumbnailPath IS NULL AND deletedAt IS NULL LIMIT :limit")
     suspend fun withoutThumbnail(limit: Int): List<MediaItemEntity>
 
     /** 0 = looked, length unknown (so it isn't tried again). */
     @Query("UPDATE media_items SET durationMs = :durationMs WHERE id = :id")
     suspend fun setDuration(id: Long, durationMs: Long)
 
-    @Query("SELECT * FROM media_items WHERE durationMs IS NULL LIMIT :limit")
+    @Query("SELECT * FROM media_items WHERE durationMs IS NULL AND deletedAt IS NULL LIMIT :limit")
     suspend fun withoutDuration(limit: Int): List<MediaItemEntity>
 
     @Query("UPDATE media_items SET isFavorite = :favorite WHERE id = :id")
@@ -160,8 +161,18 @@ interface MediaItemDao {
     suspend fun setCover(id: Long, coverPath: String?)
 
     /** Biggest files first, for freeing up space. */
-    @Query("SELECT * FROM media_items ORDER BY sizeBytes DESC LIMIT :limit")
+    @Query("SELECT * FROM media_items WHERE deletedAt IS NULL ORDER BY sizeBytes DESC LIMIT :limit")
     suspend fun largest(limit: Int): List<MediaItemEntity>
+
+    /** Moves items to "Recently deleted" (a time) or back to the library (null). */
+    @Query("UPDATE media_items SET deletedAt = :deletedAt WHERE id IN (:ids)")
+    suspend fun setDeleted(ids: List<Long>, deletedAt: Long?)
+
+    @Query("SELECT * FROM media_items WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun observeDeleted(): Flow<List<MediaItemEntity>>
+
+    @Query("SELECT * FROM media_items WHERE deletedAt IS NOT NULL AND deletedAt <= :cutoff")
+    suspend fun deletedBefore(cutoff: Long): List<MediaItemEntity>
 
     @Query("DELETE FROM media_items WHERE id = :id")
     suspend fun delete(id: Long)
@@ -192,7 +203,7 @@ interface PlaylistDao {
 
     @Query(
         "SELECT m.* FROM media_items m INNER JOIN playlist_items p ON p.mediaId = m.id " +
-            "WHERE p.playlistId = :playlistId ORDER BY p.position",
+            "WHERE p.playlistId = :playlistId AND m.deletedAt IS NULL ORDER BY p.position",
     )
     fun observeItems(playlistId: Long): Flow<List<MediaItemEntity>>
 
@@ -200,10 +211,12 @@ interface PlaylistDao {
     suspend fun delete(id: Long)
 
     @Query(
-        "SELECT p.id AS id, p.name AS name, COUNT(i.mediaId) AS count, " +
+        "SELECT p.id AS id, p.name AS name, " +
+            "(SELECT COUNT(*) FROM playlist_items i INNER JOIN media_items c ON c.id = i.mediaId " +
+            "WHERE i.playlistId = p.id AND c.deletedAt IS NULL) AS count, " +
             "(SELECT m.thumbnailPath FROM playlist_items pi INNER JOIN media_items m ON m.id = pi.mediaId " +
-            "WHERE pi.playlistId = p.id AND m.thumbnailPath IS NOT NULL AND m.thumbnailPath != '' ORDER BY pi.position LIMIT 1) AS cover " +
-            "FROM playlists p LEFT JOIN playlist_items i ON i.playlistId = p.id GROUP BY p.id ORDER BY p.name COLLATE NOCASE",
+            "WHERE pi.playlistId = p.id AND m.deletedAt IS NULL AND m.thumbnailPath IS NOT NULL AND m.thumbnailPath != '' ORDER BY pi.position LIMIT 1) AS cover " +
+            "FROM playlists p ORDER BY p.name COLLATE NOCASE",
     )
     fun observeSummaries(): Flow<List<PlaylistSummary>>
 

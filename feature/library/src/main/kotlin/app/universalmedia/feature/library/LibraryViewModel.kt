@@ -14,6 +14,7 @@ import app.universalmedia.core.database.MediaItemDao
 import app.universalmedia.core.database.MediaItemEntity
 import app.universalmedia.media.download.Mp4Converter
 import app.universalmedia.media.download.PrivateLibrary
+import app.universalmedia.media.download.TrashBin
 import app.universalmedia.core.database.PlaylistDao
 import app.universalmedia.core.database.PlaylistEntity
 import app.universalmedia.core.database.PlaylistItemEntity
@@ -451,8 +452,48 @@ class LibraryViewModel(
         viewModelScope.launch { dao.rename(item.id, clean) }
     }
 
+    /** Deleted items that can still be restored, newest first. */
+    val recentlyDeleted: StateFlow<List<MediaItemEntity>> = dao.observeDeleted()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Private files can wait in "Recently deleted"; files elsewhere on the phone are Android's to delete. */
+    fun canRestoreAfterDelete(item: MediaItemEntity): Boolean = PrivateLibrary.isPrivate(app, Uri.parse(item.uri))
+
+    /** The item the current message is about, when it can be undone. */
+    private var undoable: MediaItemEntity? = null
+    fun takeUndoable(): MediaItemEntity? = undoable.also { undoable = null }
+
+    /** Delete, as the Library offers it: restorable for 30 days when the file is private. */
+    fun delete(item: MediaItemEntity) {
+        if (!canRestoreAfterDelete(item)) return deleteFile(item)
+        viewModelScope.launch {
+            dao.setDeleted(listOf(item.id), System.currentTimeMillis())
+            undoable = item
+            _message.value = "Deleted “${item.title}”"
+        }
+    }
+
+    fun restore(items: List<MediaItemEntity>) {
+        viewModelScope.launch {
+            dao.setDeleted(items.map { it.id }, null)
+            _message.value = if (items.size == 1) "Restored “${items.first().title}”" else "Restored ${items.size} items"
+        }
+    }
+
+    /** Erases items from "Recently deleted" for good. */
+    fun erase(items: List<MediaItemEntity>) {
+        viewModelScope.launch {
+            val failed = items.count { !TrashBin.erase(app, dao, it) }
+            _message.value = when {
+                failed > 0 -> "$failed couldn't be erased. Try again."
+                items.size == 1 -> "Erased “${items.first().title}”"
+                else -> "Erased ${items.size} items"
+            }
+        }
+    }
+
     /**
-     * Deletes the file from the phone and the library. Files the app saved are deleted
+     * Deletes the file from the phone and the library for good. Files the app saved are deleted
      * straight away; for others Android shows its own confirmation ([deleteRequest]).
      */
     fun deleteFile(item: MediaItemEntity, movedTo: Uri? = null) {

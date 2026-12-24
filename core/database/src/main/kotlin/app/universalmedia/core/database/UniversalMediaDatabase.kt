@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PlaylistItemEntity::class,
         VideoBookmarkEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 abstract class UniversalMediaDatabase : RoomDatabase() {
@@ -80,10 +80,17 @@ abstract class UniversalMediaDatabase : RoomDatabase() {
             }
         }
 
+        /** v7: "Recently deleted". */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE media_items ADD COLUMN deletedAt INTEGER")
+            }
+        }
+
         fun create(context: Context): UniversalMediaDatabase =
             Room.databaseBuilder(context.applicationContext, UniversalMediaDatabase::class.java, NAME)
                 // Every schema change ships an explicit Migration; never destructive.
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
 
         fun inMemory(context: Context): UniversalMediaDatabase =

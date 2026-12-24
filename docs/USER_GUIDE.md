@@ -64,7 +64,8 @@ When a video can't be saved — protected by DRM, or behind a sign-in or paywall
 ## Library
 
 - Everything you download, plus files you add with **Add files**. Search, filter (video, audio, favorites) and **Sort**.
-- ⋮ on any item: **Add to playlist**, Rename, **Details** (resolution, codecs, bitrate, where it's saved), Share, Open with…, Remove from library (file stays), **Delete from phone** (asks first).
+- ⋮ on any item: **Add to playlist**, Rename, **Details** (resolution, codecs, bitrate, where it's saved), Share, Open with…, **Delete** (asks first). Files that live elsewhere on the phone also have *Remove from library*, which leaves the file where it is.
+- **Recently deleted:** private files you delete are kept for 30 days. Tap **Undo** right after deleting, or the **Recently deleted** chip in the Library to restore or erase them. They come back with their folder, tags, playlists and bookmarks. They still take up space until erased; **Free up space** (broom) deletes for good straight away. Files outside the app are deleted by Android and can't be restored here.
 - **Make a lower-quality copy:** ⋮ › *Make a lower-quality copy* saves a 1080p, 720p or 480p version for playing or casting a 2K/4K video on a TV or phone that can't handle the full resolution; the original is kept.
 - **Make smaller copy to share:** ⋮ › *Make smaller copy to share* re-encodes a video to a smaller, lower-resolution MP4 and opens the share sheet; the original is kept.
 - **Folders:** ⋮ › *Put in folder…* sorts items into your own folders (chips above the list; tap a selected folder chip to rename or remove it). *Copy / Move to phone folder…* puts the actual file anywhere on the phone or SD card.
@@ -129,7 +130,7 @@ Turn it on at **Settings › App lock**.
 
 - **PIN:** set a PIN (4+ digits) to lock the app. It's needed every time the app opens or comes back from the background.
 - **Device unlock (optional):** the PIN pad shows first; tap the fingerprint key to also unlock with your phone's fingerprint, face or PIN, if a screen lock is set.
-- **Decoy PIN:** an optional second PIN that opens the app with an empty-looking library, downloads and download history, shorts, open browser tabs, bookmarks, browser history and “Continue watching”, for when someone asks you to unlock it. It also stops whatever was playing and hides the lock and privacy settings and library sharing. Your real content is untouched and the real PIN brings everything back, including your tabs.
+- **Decoy PIN:** an optional second PIN that opens the app with an empty-looking library, downloads and download history, recently deleted items, shorts, open browser tabs, bookmarks, browser history and “Continue watching”, for when someone asks you to unlock it. It also stops whatever was playing and hides the lock and privacy settings and library sharing. Your real content is untouched and the real PIN brings everything back, including your tabs.
 - **Turn face-down to hide:** lay the phone face-down to jump out of the app, pause what's playing and re-lock it.
 - **Block screenshots and recordings:** stops the app's own screens being captured, recorded or shared (this also blocks casting the app's screen). It's separate from the app lock and doesn't affect the app's own screen recorder.
 

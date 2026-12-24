@@ -47,6 +47,26 @@ class DatabaseTest {
     }
 
     @Test
+    fun deletedItemsAreHiddenButKeepTheirPlaylistPlace() = runBlocking {
+        val media = db.mediaItemDao()
+        val playlists = db.playlistDao()
+        media.insertAll(listOf(MediaItemEntity(uri = "content://x/3", title = "Clip", mimeType = "video/mp4", sizeBytes = 5, durationMs = null, addedAt = 1)))
+        val id = media.observeAll().first().single().id
+        val playlistId = playlists.insert(PlaylistEntity(name = "Mix", createdAt = 1))
+        playlists.addItem(PlaylistItemEntity(playlistId, id, 0))
+        media.setDeleted(listOf(id), 100)
+        assertEquals(0, media.observeAll().first().size)
+        assertEquals(0L, media.observeTotalBytes().first())
+        assertEquals(0, playlists.observeSummaries().first().single().count)
+        assertEquals(1, media.observeDeleted().first().size)
+        assertEquals(0, media.deletedBefore(99).size)
+        assertEquals(1, media.deletedBefore(100).size)
+        media.setDeleted(listOf(id), null)
+        assertEquals(1, media.observeAll().first().size)
+        assertEquals(1, playlists.observeItems(playlistId).first().size)
+    }
+
+    @Test
     fun deletingMediaCascadesToPlaylists() = runBlocking {
         val media = db.mediaItemDao()
         val playlists = db.playlistDao()
