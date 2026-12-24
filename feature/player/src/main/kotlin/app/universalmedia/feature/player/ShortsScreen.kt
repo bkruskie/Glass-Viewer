@@ -63,7 +63,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.universalmedia.core.database.MediaItemEntity
-import kotlinx.coroutines.delay
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
 
 /** Choices for "what counts as a short", in seconds. */
 val ShortsLengthChoices = listOf(30, 60, 120, 180, 300, 600, 900)
@@ -100,11 +103,12 @@ fun ShortsScreen(
     var muted by remember { mutableStateOf(false) }
 
     val player = remember {
-        ExoPlayer.Builder(context).build().apply {
+        app.universalmedia.media.playback.libraryPlayer(context).apply {
             repeatMode = Player.REPEAT_MODE_ONE
             playWhenReady = true
         }
     }
+    val scrubber = remember(player) { Scrubber(player) }
     PauseInBackground(remember(player) { listOf(player) })
     DisposableEffect(Unit) { onDispose { player.release() } }
     LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f }
@@ -136,17 +140,9 @@ fun ShortsScreen(
             VerticalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
                 val item = order.getOrNull(page) ?: return@VerticalPager
                 val current = page == pager.settledPage
-                ShortPage(item, if (current) player else null)
+                ShortPage(item, if (current) player else null, scrubber)
             }
-            // Thin progress line for the current short.
-            var progress by remember { mutableFloatStateOf(0f) }
-            LaunchedEffect(player) {
-                while (true) {
-                    val d = player.duration
-                    progress = if (d > 0) (player.currentPosition.toFloat() / d).coerceIn(0f, 1f) else 0f
-                    delay(200)
-                }
-            }
+            ScrubTime(scrubber, Modifier.align(Alignment.Center))
             Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
                 val item = order.getOrNull(pager.currentPage)
                 if (item != null) {
@@ -162,14 +158,8 @@ fun ShortsScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White.copy(alpha = 0.7f),
                     )
-                    Spacer(Modifier.height(8.dp))
                 }
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth().height(2.dp),
-                    color = Color.White,
-                    trackColor = Color.White.copy(alpha = 0.25f),
-                )
+                SeekLine(player, scrubber)
             }
             // Side actions.
             Column(
@@ -235,7 +225,7 @@ fun ShortsScreen(
 }
 
 @Composable
-private fun ShortPage(item: MediaItemEntity, player: ExoPlayer?) {
+private fun ShortPage(item: MediaItemEntity, player: ExoPlayer?, scrubber: Scrubber) {
     // Follows the player itself, so it's also right after the app was left and paused it.
     var paused by remember(item.id) { mutableStateOf(false) }
     DisposableEffect(player) {
@@ -246,14 +236,24 @@ private fun ShortPage(item: MediaItemEntity, player: ExoPlayer?) {
         player?.addListener(listener)
         onDispose { player?.removeListener(listener) }
     }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = player != null) {
-                val p = player ?: return@clickable
-                if (p.playWhenReady) p.pause() else p.play()
-            },
-    ) {
+    fun toggle() { player?.let { p -> if (p.playWhenReady) p.pause() else p.play() } }
+    // Tap: pause. Double-tap a side: 5 seconds back or forward. Drag sideways: move through it.
+    val touch = if (player == null) Modifier else Modifier
+        .scrubByDragging(scrubber)
+        .pointerInput(player) {
+            detectTapGestures(
+                onTap = { toggle() },
+                onDoubleTap = { at ->
+                    when {
+                        at.x < size.width / 3f -> scrubber.skip(-5_000)
+                        at.x > size.width * 2 / 3f -> scrubber.skip(5_000)
+                        else -> toggle()
+                    }
+                },
+            )
+        }
+        .semantics { onClick("Play or pause") { toggle(); true } }
+    Box(Modifier.fillMaxSize().then(touch)) {
         // The preview picture shows while a page is sliding in, before its video starts.
         val pic = app.universalmedia.core.database.picturePath(item)
         val thumb = remember(pic) {
@@ -276,7 +276,7 @@ private fun ShortPage(item: MediaItemEntity, player: ExoPlayer?) {
                 onRelease = { it.player = null },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (paused) {
+            if (paused && scrubber.targetMs == null) {
                 Icon(
                     Icons.Rounded.PlayArrow,
                     contentDescription = "Paused",

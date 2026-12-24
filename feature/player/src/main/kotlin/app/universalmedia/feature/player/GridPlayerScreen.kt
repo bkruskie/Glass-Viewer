@@ -140,7 +140,7 @@ private fun GridPlayback(items: List<MediaItemEntity>, allVideos: List<MediaItem
     val context = LocalContext.current
     val players = remember(items) {
         items.map { item ->
-            ExoPlayer.Builder(context).build().apply {
+            app.universalmedia.media.playback.libraryPlayer(context).apply {
                 setMediaItem(MediaItem.fromUri(Uri.parse(item.uri)))
                 repeatMode = Player.REPEAT_MODE_ONE
                 prepare()
@@ -292,7 +292,7 @@ private fun MiniShortsPane(shorts: List<MediaItemEntity>, playing: Boolean, modi
     val context = LocalContext.current
     var muted by remember { mutableStateOf(true) }
     val player = remember {
-        ExoPlayer.Builder(context).build().apply {
+        app.universalmedia.media.playback.libraryPlayer(context).apply {
             repeatMode = Player.REPEAT_MODE_ONE
             volume = 0f
         }
@@ -303,6 +303,7 @@ private fun MiniShortsPane(shorts: List<MediaItemEntity>, playing: Boolean, modi
     DisposableEffect(Unit) { onDispose { player.release() } }
     androidx.compose.runtime.LaunchedEffect(muted) { player.volume = if (muted) 0f else 1f }
 
+    val scrubber = remember(player) { Scrubber(player) }
     val pager = androidx.compose.foundation.pager.rememberPagerState { shorts.size }
     val shownUri = shorts.getOrNull(pager.settledPage)?.uri
     androidx.compose.runtime.LaunchedEffect(shownUri) {
@@ -312,7 +313,7 @@ private fun MiniShortsPane(shorts: List<MediaItemEntity>, playing: Boolean, modi
     }
 
     Box(modifier.background(Color.Black)) {
-        androidx.compose.foundation.pager.VerticalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+        androidx.compose.foundation.pager.VerticalPager(state = pager, modifier = Modifier.fillMaxSize().scrubByDragging(scrubber)) { page ->
             if (page == pager.settledPage) {
                 AndroidView(
                     factory = { ctx ->
@@ -336,6 +337,8 @@ private fun MiniShortsPane(shorts: List<MediaItemEntity>, playing: Boolean, modi
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.align(Alignment.TopStart).background(Color.Black.copy(alpha = 0.4f)).padding(horizontal = 6.dp, vertical = 2.dp),
         )
+        ScrubTime(scrubber, Modifier.align(Alignment.Center))
+        SeekLine(player, scrubber, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = 52.dp))
         IconButton(onClick = { muted = !muted }, modifier = Modifier.align(Alignment.BottomEnd)) {
             Icon(
                 if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
@@ -368,6 +371,7 @@ private fun FocusedView(
     val currentVolume by androidx.compose.runtime.rememberUpdatedState(if (index in audioOn) volumes[index] else 0f)
     val setVolume by androidx.compose.runtime.rememberUpdatedState(onVolume)
     var seekHint by remember { mutableStateOf<String?>(null) }
+    val scrubber = remember(player) { Scrubber(player) }
     Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
             AndroidView(
@@ -396,8 +400,8 @@ private fun FocusedView(
                         var level = 0f
                         detectDragGestures(
                             onDragStart = { decided = false; level = currentVolume },
-                            onDragEnd = { seekHint = null },
-                            onDragCancel = { seekHint = null },
+                            onDragEnd = { scrubber.end(); seekHint = null },
+                            onDragCancel = { scrubber.end(); seekHint = null },
                         ) { change, amount ->
                             change.consume()
                             if (!decided) {
@@ -405,12 +409,7 @@ private fun FocusedView(
                                 decided = true
                             }
                             if (horizontal) {
-                                val dur = player.duration
-                                if (dur > 0) { // length still unknown while loading: don't jump to the start
-                                    val pos = (player.currentPosition + (amount.x * 150).toLong()).coerceIn(0L, dur)
-                                    player.seekTo(pos)
-                                    seekHint = formatClockMs(pos) + " / " + formatClockMs(dur)
-                                }
+                                if (scrubber.start()) scrubber.moveBy(amount.x / size.width.coerceAtLeast(1))
                             } else {
                                 level = (level - amount.y / 600f).coerceIn(0f, 1f)
                                 setVolume(index, level)
@@ -422,6 +421,8 @@ private fun FocusedView(
             IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart)) {
                 Icon(Icons.Rounded.CloseFullscreen, contentDescription = "Back to grid", tint = Color.White)
             }
+            ScrubTime(scrubber, Modifier.align(Alignment.Center))
+            SeekLine(player, scrubber, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 56.dp))
             SoundButton(index in audioOn, Modifier.align(Alignment.BottomEnd)) { onToggleAudio(index) }
             Text(
                 items[index].title,
@@ -479,11 +480,6 @@ private fun SoundButton(on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
-private fun formatClockMs(ms: Long): String {
-    val t = ms / 1000
-    return if (t >= 3600) "%d:%02d:%02d".format(t / 3600, (t % 3600) / 60, t % 60)
-    else "%d:%02d".format(t / 60, t % 60)
-}
 
 @Composable
 private fun Tile(

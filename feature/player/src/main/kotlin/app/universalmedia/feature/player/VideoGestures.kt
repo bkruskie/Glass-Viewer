@@ -20,6 +20,7 @@ import kotlin.math.roundToInt
  * Touch gestures on the video:
  *  - pinch to zoom (1×–6×), drag to pan while zoomed, double-tap the middle to reset;
  *  - double-tap the left / right third to jump back / forward 10 s;
+ *  - drag sideways to move through the video;
  *  - swipe up/down on the left half for brightness, right half for volume.
  * Single taps still reach the player, which shows and hides its controls.
  */
@@ -31,7 +32,7 @@ internal class VideoGestures(
     private val show: (String) -> Unit,
 ) : View.OnTouchListener {
 
-    private enum class Mode { NONE, SCALE, PAN, BRIGHTNESS, VOLUME }
+    private enum class Mode { NONE, SCALE, PAN, BRIGHTNESS, VOLUME, SEEK }
 
     private val context = view.context
     private val audio = context.getSystemService(AudioManager::class.java)
@@ -65,11 +66,19 @@ internal class VideoGestures(
     private var lastX = 0f
     private var lastY = 0f
     private var startValue = 0f
+    private var scrubber: Scrubber? = null
+    private var scrubFrom = 0L
+
+    private fun endScrub() {
+        scrubber?.end()
+        scrubber = null
+    }
 
     private val scaleDetector = ScaleGestureDetector(
         context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                endScrub()
                 mode = Mode.SCALE
                 return true
             }
@@ -111,6 +120,7 @@ internal class VideoGestures(
 
     private fun seekBy(deltaMs: Long) {
         val p = player() ?: return
+        if (!p.isCurrentMediaItemSeekable) return show(Scrubber.CANT_SEEK)
         p.seekTo((p.currentPosition + deltaMs).coerceAtLeast(0L))
         show(if (deltaMs < 0) "−${-deltaMs / 1000} s" else "+${deltaMs / 1000} s")
     }
@@ -163,6 +173,15 @@ internal class VideoGestures(
                 if (mode == Mode.NONE) {
                     if (zoom > 1f && hypot(dx, dy) > slop) {
                         mode = Mode.PAN
+                    } else if (zoom == 1f && abs(dx) > slop * 2 && abs(dx) > abs(dy) * 1.5f) {
+                        mode = Mode.SEEK
+                        val s = (player() as? androidx.media3.exoplayer.ExoPlayer)?.let { Scrubber(it) }
+                        if (s != null && s.start()) {
+                            scrubber = s
+                            scrubFrom = s.targetMs ?: 0L
+                        } else {
+                            show(Scrubber.CANT_SEEK)
+                        }
                     } else if (zoom == 1f && abs(dy) > slop * 2 && abs(dy) > abs(dx) * 1.5f) {
                         if (startX < view.width / 2f) {
                             mode = Mode.BRIGHTNESS
@@ -179,6 +198,12 @@ internal class VideoGestures(
                         panX += event.x - lastX
                         panY += event.y - lastY
                         applyTransform()
+                    }
+                    Mode.SEEK -> scrubber?.let { s ->
+                        s.moveBy((event.x - lastX) / view.width.coerceAtLeast(1))
+                        val at = s.targetMs ?: 0L
+                        val moved = (at - scrubFrom) / 1000
+                        show(scrubClock(at) + " / " + scrubClock(s.durationMs) + "  (" + (if (moved < 0) "−" else "+") + scrubClock(abs(moved) * 1000) + ")")
                     }
                     Mode.BRIGHTNESS -> {
                         val value = (startValue - dy / travel).coerceIn(0.01f, 1f)
@@ -197,6 +222,7 @@ internal class VideoGestures(
                 lastY = event.y
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                endScrub()
                 val consumed = mode != Mode.NONE
                 mode = Mode.NONE
                 if (consumed) return true

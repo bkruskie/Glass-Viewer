@@ -23,4 +23,5 @@ dependencies {
     implementation(libs.androidx.media3.session)
     api(libs.okhttp)
     implementation(libs.kotlinx.coroutines.android)
+    testImplementation(libs.junit)
 }

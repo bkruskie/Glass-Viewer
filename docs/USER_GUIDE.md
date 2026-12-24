@@ -50,6 +50,8 @@ When a video can't be saved — protected by DRM, or behind a sign-in or paywall
 ## Player
 
 - Plays high-resolution video (2K/4K) where the phone can; if the main decoder can't, it falls back to another automatically. For a TV or phone that still can't, make a lower-quality copy from the Library (⋮).
+- **Drag sideways** anywhere on the picture to move through the video; the time shows as you go. One swipe across covers all of a short video, or a part of a long one.
+- **Every saved video can be skipped through.** Some files (often saved streams) come without the index players need; the app makes one when it opens them, without changing the file.
 - Swipe up/down on the left for brightness, on the right for volume. Double-tap the sides to skip 10 s.
 - **Pinch** to zoom, drag to move around a zoomed picture.
 - Toolbar: speed from **0.1× (super slow motion)** to 4×, frame-by-frame step, fit / fill / stretch, loop, and **snapshot** (saves the current frame to Pictures).
@@ -76,7 +78,7 @@ When a video can't be saved — protected by DRM, or behind a sign-in or paywall
 - **Playlists** chip: create playlists, reorder, Play all or Shuffle. **Play all** plays whatever list you are looking at.
 - **Tags & note:** ⋮ › *Add tags or note* labels a video your own way; search includes tags and notes.
 - **Free up space:** the broom icon in the Library lists your biggest files, marks which you've watched, and removes the ones you tick in one step.
-- **Shorts** chip: your short videos, one per screen. Swipe up for the next, down for the previous; each one loops, tap to pause. The timer button sets what counts as a short (30 s up to 15 min; 2 min to start), **Shuffle** mixes the order, and the expand button opens the rest in the full player.
+- **Shorts** chip: your short videos, one per screen. Swipe up for the next, down for the previous; each one loops, tap to pause. **Drag sideways** or slide along the line at the bottom to go to any part; double-tap the left or right side to jump 5 seconds. The timer button sets what counts as a short (30 s up to 15 min; 2 min to start), **Shuffle** mixes the order, and the expand button opens the rest in the full player.
 
 ## Multi-view: watch several at once
 
