@@ -15,6 +15,7 @@ import app.universalmedia.core.database.MediaItemEntity
 import app.universalmedia.media.download.Mp4Converter
 import app.universalmedia.media.download.PrivateLibrary
 import app.universalmedia.media.download.TrashBin
+import app.universalmedia.media.download.TvVersions
 import app.universalmedia.core.database.PlaylistDao
 import app.universalmedia.core.database.PlaylistEntity
 import app.universalmedia.core.database.PlaylistItemEntity
@@ -285,7 +286,7 @@ class LibraryViewModel(
             }
         }
         if (item.mimeType?.startsWith("video") == true) {
-            rows += "On TVs" to (app.universalmedia.media.download.TvVersions.problemOf(app, uri)
+            rows += "On TVs" to (TvVersions.problemOf(app, uri)
                 ?.let { "May not play: $it. Use ⋮ › Make a version for TV." } ?: "Should play on most TVs")
         }
         runCatching {
