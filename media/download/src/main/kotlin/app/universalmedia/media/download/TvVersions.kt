@@ -64,9 +64,10 @@ class TvVersions(private val env: DownloadEnvironment, private val scope: Corout
         measure()
     }
 
-    // Saved .ts streams have their own converter, and are turned into MP4 first.
+    // Every saved video, however old. That includes .ts streams: the ones in newer formats can't be
+    // turned into MP4 by the app's own converter, so this is the only way they get to a TV.
     private fun isCandidate(item: MediaItemEntity): Boolean =
-        item.mimeType?.startsWith("video") == true && !Mp4Converter.needsAutoConversion(item)
+        item.mimeType?.let { it.startsWith("video") } ?: true
 
     /** Makes TV versions one after another. */
     @Synchronized
