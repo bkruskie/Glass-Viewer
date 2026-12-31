@@ -100,6 +100,11 @@ class AppContainer(private val application: Application) {
         CastManager(application, httpClient, appScope).also { it.libraryShare = { libraryShare } }
     }
 
+    /** Versions of videos made for TVs that can't play the original's format. */
+    val tvVersions: app.universalmedia.media.download.TvVersions by lazy {
+        app.universalmedia.media.download.TvVersions(downloadEnvironment, appScope)
+    }
+
     /** "Share library with TVs": the phone as a DLNA media server for TV media apps (Roku Media Player etc.). */
     val libraryShare: app.universalmedia.media.cast.LibraryShare by lazy {
         val dao = database.mediaItemDao()
@@ -109,12 +114,14 @@ class AppContainer(private val application: Application) {
             scope = appScope,
             library = {
                 dao.observeAll().first().map { item ->
+                    // A version made for TVs goes out in place of the original.
+                    val tv = tvVersions.fileFor(item.id)
                     app.universalmedia.media.cast.LibraryEntry(
                         id = item.id.toString(),
                         title = item.title,
-                        uri = item.uri,
-                        mimeType = item.mimeType ?: "video/mp4",
-                        sizeBytes = item.sizeBytes,
+                        uri = tv?.let { android.net.Uri.fromFile(it).toString() } ?: item.uri,
+                        mimeType = if (tv != null) "video/mp4" else item.mimeType ?: "video/mp4",
+                        sizeBytes = tv?.length() ?: item.sizeBytes,
                         durationMs = item.durationMs,
                         thumbnailPath = app.universalmedia.core.database.picturePath(item),
                     )
@@ -202,6 +209,7 @@ class UniversalMediaApp : Application(), DownloadEnvironmentProvider, PlaybackHo
         container.appScope.launch {
             runCatching { app.universalmedia.media.download.TrashBin.eraseExpired(container.appContext, container.database.mediaItemDao()) }
         }
+        container.appScope.launch { runCatching { container.tvVersions.tidy(container.database.mediaItemDao()) } }
         // Library sharing stays on across restarts if the user turned it on.
         container.appScope.launch { runCatching { container.libraryShare.restore() } }
         // While sharing with TVs, make sure saved MP4s have their index first (they start instead of stalling).

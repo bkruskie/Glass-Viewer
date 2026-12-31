@@ -26,6 +26,7 @@ object TrashBin {
         val gone = deleted || runCatching { context.contentResolver.openFileDescriptor(uri, "r")?.close() }.isFailure
         if (gone) {
             listOfNotNull(item.thumbnailPath, item.coverPath).filter { it.isNotEmpty() }.forEach { runCatching { File(it).delete() } }
+            TvVersions.forget(context, item.id)
             dao.delete(item.id)
         }
         gone

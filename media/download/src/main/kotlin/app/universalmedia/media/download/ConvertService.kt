@@ -76,8 +76,22 @@ class ConvertService : Service() {
         }
         val editedBuilder = EditedMediaItem.Builder(itemBuilder.build())
         // Scaling needs a re-encode; trimming alone can copy the streams (lossless, fast).
-        val scaling = maxHeight > 0
-        if (scaling) {
+        val tvWidth = intent.getIntExtra(EXTRA_TV_WIDTH, 0)
+        val tvHeight = intent.getIntExtra(EXTRA_TV_HEIGHT, 0)
+        val forTv = tvWidth > 0 && tvHeight > 0
+        val scaling = maxHeight > 0 || forTv
+        if (forTv) {
+            editedBuilder.setEffects(
+                androidx.media3.transformer.Effects(
+                    emptyList(),
+                    listOf(
+                        androidx.media3.effect.Presentation.createForWidthAndHeight(
+                            tvWidth, tvHeight, androidx.media3.effect.Presentation.LAYOUT_SCALE_TO_FIT,
+                        ),
+                    ),
+                ),
+            )
+        } else if (scaling) {
             editedBuilder.setEffects(
                 androidx.media3.transformer.Effects(
                     emptyList(),
@@ -87,8 +101,17 @@ class ConvertService : Service() {
         }
         val composition = Composition.Builder(
             EditedMediaItemSequence(editedBuilder.build()),
-        ).setTransmuxAudio(true).setTransmuxVideo(!scaling).build()
+        ).setTransmuxAudio(!forTv).setTransmuxVideo(!scaling).apply {
+            // TVs and ordinary screens show HDR as washed out or not at all; make normal colours.
+            if (scaling) setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+        }.build()
         val t = Transformer.Builder(this)
+            .apply {
+                // Without this a copy keeps the original's format, and a TV that refused the
+                // original refuses the copy too. H.264 plays everywhere.
+                if (scaling) setVideoMimeType(androidx.media3.common.MimeTypes.VIDEO_H264)
+                if (forTv) setAudioMimeType(androidx.media3.common.MimeTypes.AUDIO_AAC)
+            }
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                     finish(reply, RESULT_DONE, null, startId)
@@ -169,6 +192,8 @@ class ConvertService : Service() {
         const val EXTRA_START_MS = "start_ms"
         const val EXTRA_END_MS = "end_ms"
         const val EXTRA_MAX_HEIGHT = "max_height"
+        const val EXTRA_TV_WIDTH = "tv_width"
+        const val EXTRA_TV_HEIGHT = "tv_height"
         const val KEY_PERCENT = "percent"
         const val KEY_MESSAGE = "message"
         const val RESULT_PROGRESS = 1
@@ -177,25 +202,16 @@ class ConvertService : Service() {
         private const val CHANNEL = "work"
         private const val NOTIFICATION_ID = 7341
 
-        fun start(context: Context, input: Uri, output: String, reply: ResultReceiver) =
-            start(context, input, output, reply, startMs = -1L, endMs = -1L, maxHeight = 0)
-
-        fun start(
-            context: Context,
-            input: Uri,
-            output: String,
-            reply: ResultReceiver,
-            startMs: Long,
-            endMs: Long,
-            maxHeight: Int,
-        ) {
+        internal fun start(context: Context, job: ExportJob, reply: ResultReceiver) {
             val intent = Intent(context, ConvertService::class.java)
-                .putExtra(EXTRA_INPUT, input.toString())
-                .putExtra(EXTRA_OUTPUT, output)
+                .putExtra(EXTRA_INPUT, job.input.toString())
+                .putExtra(EXTRA_OUTPUT, job.out.absolutePath)
                 .putExtra(EXTRA_REPLY, reply)
-                .putExtra(EXTRA_START_MS, startMs)
-                .putExtra(EXTRA_END_MS, endMs)
-                .putExtra(EXTRA_MAX_HEIGHT, maxHeight)
+                .putExtra(EXTRA_START_MS, job.startMs)
+                .putExtra(EXTRA_END_MS, job.endMs)
+                .putExtra(EXTRA_MAX_HEIGHT, job.maxHeight)
+                .putExtra(EXTRA_TV_WIDTH, job.tvFrame?.first ?: 0)
+                .putExtra(EXTRA_TV_HEIGHT, job.tvFrame?.second ?: 0)
             androidx.core.content.ContextCompat.startForegroundService(context, intent)
         }
     }

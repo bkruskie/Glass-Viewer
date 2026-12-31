@@ -284,6 +284,10 @@ class LibraryViewModel(
                 r.release()
             }
         }
+        if (item.mimeType?.startsWith("video") == true) {
+            rows += "On TVs" to (app.universalmedia.media.download.TvVersions.problemOf(app, uri)
+                ?.let { "May not play: $it. Use ⋮ › Make a version for TV." } ?: "Should play on most TVs")
+        }
         runCatching {
             val ex = android.media.MediaExtractor()
             try {

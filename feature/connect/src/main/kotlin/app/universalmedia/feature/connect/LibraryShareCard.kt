@@ -35,6 +35,7 @@ internal fun LibraryShareCard(
     share: LibraryShare,
     mediaItemDao: app.universalmedia.core.database.MediaItemDao,
     converter: app.universalmedia.media.download.Mp4Converter,
+    tvVersions: app.universalmedia.media.download.TvVersions,
 ) {
     val on by share.running.collectAsStateWithLifecycle()
     val items by remember { mediaItemDao.observeAll() }.collectAsStateWithLifecycle(emptyList())
@@ -77,6 +78,7 @@ internal fun LibraryShareCard(
         Spacer(Modifier.width(8.dp))
         Switch(checked = on, onCheckedChange = ::toggle)
     }
+    TvVersionsCard(items, tvVersions, sharing = on)
     // Saved streams (.ts) play on Roku but can't be paused or skipped there; MP4 can.
     val p = progress
     if (on && (tsItems.isNotEmpty() || p != null || result != null)) {

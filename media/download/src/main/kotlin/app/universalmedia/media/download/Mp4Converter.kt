@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -214,7 +215,7 @@ class Mp4Converter(private val env: DownloadEnvironment) {
      * Runs the re-packaging in [ConvertService]'s own process. If that process dies (the phone's
      * video tools crashed on this file), the app stays open and this fails with a clear reason.
      */
-    private suspend fun export(input: Uri, out: File, onProgress: (Int) -> Unit) {
+    private suspend fun export(input: Uri, out: File, onProgress: (Int) -> Unit) = VideoExport.turn.withLock {
         val done = kotlinx.coroutines.CompletableDeferred<Unit>()
         val lastHeard = java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis())
         val reply = object : android.os.ResultReceiver(android.os.Handler(android.os.Looper.getMainLooper())) {
@@ -231,7 +232,7 @@ class Mp4Converter(private val env: DownloadEnvironment) {
             }
         }
         try {
-            ConvertService.start(env.context, input, out.absolutePath, reply)
+            ConvertService.start(env.context, ExportJob(input, out), reply)
         } catch (e: Exception) {
             throw IllegalStateException("open the app to convert (Android blocked starting it in the background)")
         }

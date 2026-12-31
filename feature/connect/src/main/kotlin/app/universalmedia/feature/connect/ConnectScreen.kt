@@ -97,6 +97,7 @@ fun ConnectScreen(
     transfer: TransferServer,
     libraryShare: app.universalmedia.media.cast.LibraryShare,
     converter: app.universalmedia.media.download.Mp4Converter,
+    tvVersions: app.universalmedia.media.download.TvVersions,
     mediaItemDao: MediaItemDao,
     nowPlaying: CastItem?,
     pendingItem: CastItem?,
@@ -207,7 +208,7 @@ fun ConnectScreen(
 
             SectionHeader("More ways")
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!decoy) LibraryShareCard(libraryShare, mediaItemDao, converter)
+                if (!decoy) LibraryShareCard(libraryShare, mediaItemDao, converter, tvVersions)
                 ScreenRecordCard()
                 if (!decoy) TransferCard(transfer)
                 moreWays.forEach { card ->

@@ -181,9 +181,12 @@ object MediaGrouping {
 
     // Video before audio; a downloadable file (MP4/WebM…) before a stream; then by quality.
     // This puts the best MP4 first in each card, so Save defaults to it with streams as fallback.
+    private val newerCodec = Regex("(^|[ ,])(hvc1|hev1|dvh1|dvhe|vp0?9|av01)", RegexOption.IGNORE_CASE)
     private val byQuality = compareBy<MediaVariant> { it.audioOnly }
         .thenBy { if (it.format.kind == MediaKind.STREAM_MANIFEST) 1 else 0 }
         .thenByDescending { it.height ?: 0 }
+        // At the same resolution, H.264 first: it plays on every TV; the newer ones don't.
+        .thenBy { v -> if (newerCodec.containsMatchIn(v.codecs.orEmpty())) 1 else 0 }
         .thenByDescending { it.bitrate ?: 0L }
         .thenByDescending { it.estimatedBytes ?: 0L }
 

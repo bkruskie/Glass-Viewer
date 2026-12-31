@@ -91,6 +91,7 @@ fun LibraryScreen(
     onOpenCamera: () -> Unit = {},
     onOpenMultiView: () -> Unit = {},
     onCompressShare: (MediaItemEntity) -> Unit = {},
+    onMakeTvVersion: (MediaItemEntity) -> Unit = {},
     onMakeLowerQuality: (item: MediaItemEntity, maxHeight: Int) -> Unit = { _, _ -> },
 ) {
     val realState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -333,6 +334,7 @@ fun LibraryScreen(
                             onConvert = if (viewModel.canConvert(item)) ({ converting = true }) else null,
                             onCompressShare = if (item.mimeType?.startsWith("video") == true) ({ onCompressShare(item) }) else null,
                             onLowerQuality = if (item.mimeType?.startsWith("video") == true) ({ lowerQualityFor = item }) else null,
+                            onTvVersion = if (item.mimeType?.startsWith("video") == true) ({ onMakeTvVersion(item) }) else null,
                         )
                     }
                 }
@@ -484,6 +486,7 @@ private fun MediaRow(
     onConvert: (() -> Unit)? = null,
     onCompressShare: (() -> Unit)? = null,
     onLowerQuality: (() -> Unit)? = null,
+    onTvVersion: (() -> Unit)? = null,
 ) {
     val isAudio = item.mimeType?.startsWith("audio") == true
     var menu by remember { mutableStateOf(false) }
@@ -532,6 +535,9 @@ private fun MediaRow(
                 DropdownMenuItem(text = { Text("Share") }, onClick = { menu = false; onShare() })
                 if (onCompressShare != null) {
                     DropdownMenuItem(text = { Text("Make smaller copy to share…") }, onClick = { menu = false; onCompressShare() })
+                }
+                if (onTvVersion != null) {
+                    DropdownMenuItem(text = { Text("Make a version for TV") }, onClick = { menu = false; onTvVersion() })
                 }
                 if (onLowerQuality != null) {
                     DropdownMenuItem(text = { Text("Make a lower-quality copy…") }, onClick = { menu = false; onLowerQuality() })

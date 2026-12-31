@@ -463,6 +463,10 @@ fun UniversalMediaRoot(
                             playback.player.pause()
                             navController.navigate(MULTIVIEW_ROUTE) { launchSingleTop = true }
                         },
+                        onMakeTvVersion = { item ->
+                            container.tvVersions.make(listOf(item))
+                            Toast.makeText(context, "Making a TV version. Progress is in Connect.", Toast.LENGTH_LONG).show()
+                        },
                         onMakeLowerQuality = { item, maxHeight ->
                             android.widget.Toast.makeText(context, "Making a ${maxHeight}p copy…", android.widget.Toast.LENGTH_SHORT).show()
                             scope.launch {
@@ -573,6 +577,7 @@ fun UniversalMediaRoot(
                         transfer = container.transfer,
                         libraryShare = container.libraryShare,
                         converter = container.mp4Converter,
+                        tvVersions = container.tvVersions,
                         mediaItemDao = container.database.mediaItemDao(),
                         nowPlaying = playingNow?.let { CastItem(it.title, it.uri, it.mimeType) },
                         pendingItem = pendingCast,

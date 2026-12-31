@@ -1,15 +1,9 @@
 package app.universalmedia.media.download
 
 import android.net.Uri
-import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.ResultReceiver
 import app.universalmedia.core.database.MediaItemEntity
 import java.io.File
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,7 +40,7 @@ class MediaEditor(private val env: DownloadEnvironment) {
         val dir = File(env.context.cacheDir, "edits").apply { mkdirs() }
         val out = File(dir, "edit_${System.currentTimeMillis()}.mp4")
         try {
-            export(source, out, startMs, endMs, maxHeight) { p -> _job.value = Job(title, p) }
+            VideoExport.run(env.context, ExportJob(source, out, startMs, endMs, maxHeight)) { p -> _job.value = Job(title, p) }
             val uri = DownloadStorage(env.context).publish(
                 out, FileNames.build(title, null, "mp4"), "video/mp4", isAudio = false, treeUri = null,
                 private = true, moveSource = true,
@@ -63,49 +57,14 @@ class MediaEditor(private val env: DownloadEnvironment) {
                 ),
             )
             Result.success(uri)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            out.delete()
+            throw e
         } catch (e: Exception) {
             out.delete()
             Result.failure(e)
         } finally {
             _job.value = null
         }
-    }
-
-    private suspend fun export(
-        input: Uri,
-        out: File,
-        startMs: Long,
-        endMs: Long,
-        maxHeight: Int,
-        onProgress: (Int) -> Unit,
-    ) {
-        val done = CompletableDeferred<Unit>()
-        val lastHeard = java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis())
-        val reply = object : ResultReceiver(Handler(Looper.getMainLooper())) {
-            override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
-                lastHeard.set(System.currentTimeMillis())
-                when (resultCode) {
-                    ConvertService.RESULT_PROGRESS ->
-                        resultData?.getInt(ConvertService.KEY_PERCENT, -1)?.takeIf { it >= 0 }?.let { onProgress(it.coerceAtMost(99)) }
-                    ConvertService.RESULT_DONE -> done.complete(Unit)
-                    ConvertService.RESULT_ERROR -> done.completeExceptionally(
-                        IllegalStateException(resultData?.getString(ConvertService.KEY_MESSAGE) ?: "couldn't export"),
-                    )
-                }
-            }
-        }
-        try {
-            ConvertService.start(env.context, input, out.absolutePath, reply, startMs, endMs, maxHeight)
-        } catch (e: Exception) {
-            throw IllegalStateException("open the app to do this (Android blocked starting it in the background)")
-        }
-        while (!done.isCompleted) {
-            delay(1_000)
-            if (System.currentTimeMillis() - lastHeard.get() > 30_000) {
-                runCatching { env.context.stopService(android.content.Intent(env.context, ConvertService::class.java)) }
-                throw IllegalStateException("the phone's video tools stopped before finishing")
-            }
-        }
-        done.await()
     }
 }
